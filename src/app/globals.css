@@ -47,6 +47,12 @@ h3 {
   letter-spacing: -0.02em;
 }
 
+/* Hide Edge's built-in password reveal / clear buttons; the admin login has its own toggle. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+
 /* Scroll reveal (see components/site/Reveal.tsx) */
 .reveal {
   transition:
