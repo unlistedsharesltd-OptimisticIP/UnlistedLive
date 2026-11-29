@@ -52,9 +52,9 @@ export default async function HomePage() {
           <div className="relative mx-auto aspect-square w-full max-w-[340px] sm:max-w-[460px] lg:max-w-[540px]">
             <DotGlobe
               markers={siteConfig.globeMarkers}
-              zoom={1.3}
+              zoom={1.9}
               className="[mask-image:radial-gradient(circle_closest-side,black_80%,transparent_100%)]"
-              ariaLabel="Interactive globe highlighting India's startup and pre-IPO hubs: Mumbai, Delhi NCR, Bengaluru, Kolkata, Hyderabad, Chennai, Pune and Ahmedabad"
+              ariaLabel="Interactive globe with country outlines, focused on India and its startup and pre-IPO hubs: Mumbai, Delhi NCR, Bengaluru, Kolkata, Hyderabad, Chennai, Pune and Ahmedabad"
             />
             <p className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-xs text-muted">
               Drag to explore India&apos;s pre-IPO hubs

@@ -26,7 +26,11 @@ export default function PrivacyPolicyPage() {
         not sell your personal information.
       </p>
       <h2>Analytics</h2>
-      <p>We may use privacy-friendly analytics to understand aggregate website usage.</p>
+      <p>
+        We measure aggregate website usage with our own cookie-free analytics: the page visited, the referring website
+        or campaign tag, your approximate country and device type, and a random identifier your browser replaces every
+        day. We do not store your IP address or use tracking cookies for this.
+      </p>
       <h2>Your choices</h2>
       <p>
         To access, correct or delete your information, contact us at {siteConfig.office.email}.

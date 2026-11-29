@@ -196,3 +196,31 @@ create policy "admin read leads" on public.leads
 drop policy if exists "admin delete leads" on public.leads;
 create policy "admin delete leads" on public.leads
   for delete to authenticated using (public.is_admin());
+
+-- ---------------------------------------------------------------------------
+-- Page views (built-in, cookie-free analytics). visitor_id is a random ID the
+-- browser regenerates every day: no IP addresses or persistent identifiers.
+-- ---------------------------------------------------------------------------
+create table if not exists public.page_views (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  path text not null,
+  visitor_id text not null,
+  source text,          -- ?source= / utm_source tag
+  referrer_host text,   -- external referrer domain, e.g. google.com
+  country text,         -- ISO country code from the hosting edge
+  device text check (device in ('mobile', 'tablet', 'desktop'))
+);
+
+create index if not exists page_views_created_idx on public.page_views (created_at desc);
+
+alter table public.page_views enable row level security;
+grant insert on public.page_views to anon;
+grant select on public.page_views to authenticated;
+
+drop policy if exists "public insert page views" on public.page_views;
+create policy "public insert page views" on public.page_views
+  for insert to anon with check (true);
+drop policy if exists "admin read page views" on public.page_views;
+create policy "admin read page views" on public.page_views
+  for select to authenticated using (public.is_admin());

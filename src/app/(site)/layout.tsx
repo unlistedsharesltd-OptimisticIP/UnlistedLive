@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import { ComplianceBanner } from "@/components/site/ComplianceBanner";
 import { Footer } from "@/components/site/Footer";
 import { Header } from "@/components/site/Header";
+import { PageViewTracker } from "@/components/site/PageViewTracker";
 import { SourceTracker } from "@/components/site/SourceTracker";
 import { WhatsAppButton } from "@/components/site/WhatsAppButton";
 
@@ -13,6 +15,10 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
       <Footer />
       <WhatsAppButton />
       <SourceTracker />
+      {/* The pathname is runtime data, so the tracker sits behind Suspense. */}
+      <Suspense fallback={null}>
+        <PageViewTracker />
+      </Suspense>
     </>
   );
 }

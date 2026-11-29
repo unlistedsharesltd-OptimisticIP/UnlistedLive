@@ -76,6 +76,33 @@ export function DotGlobe({ markers, hub = 0, focus = { lat: 20, lon: 78 }, zoom 
         }),
       );
 
+    // Country outlines + India detail, loaded lazily from /geo/globe.json
+    // (Natural Earth, India point-of-view boundaries; see scripts/build-globe-data.py).
+    type Geo = { world: Float32Array[]; india: Float32Array[]; dots: Float32Array };
+    let geo: Geo | null = null;
+    let cancelled = false;
+    const toXYZ = (flat: number[]) => {
+      const out = new Float32Array((flat.length / 2) * 3);
+      for (let i = 0, j = 0; i < flat.length; i += 2, j += 3) {
+        const lon = flat[i] * DEG;
+        const lat = flat[i + 1] * DEG;
+        out[j] = Math.cos(lat) * Math.sin(lon);
+        out[j + 1] = Math.sin(lat);
+        out[j + 2] = Math.cos(lat) * Math.cos(lon);
+      }
+      return out;
+    };
+    fetch("/geo/globe.json")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { world: number[][]; india: number[][]; dots: number[] } | null) => {
+        if (!d || cancelled) return;
+        geo = { world: d.world.map(toXYZ), india: d.india.map(toXYZ), dots: toXYZ(d.dots) };
+        if (!raf) draw(performance.now());
+      })
+      .catch(() => {
+        // Outlines are decorative; the dotted globe still works without them.
+      });
+
     let rotY = -focus.lon * DEG; // longitude offset
     let rotX = focus.lat * DEG; // tilt
     let velY = 0;
@@ -88,8 +115,10 @@ export function DotGlobe({ markers, hub = 0, focus = { lat: 20, lon: 78 }, zoom 
     let h = 0;
     let dpr = 1;
     const start = performance.now();
+    // rAF timestamps can precede `start`, so wrap phases into [0, 1).
+    const cycle = (now: number, period: number) => ((((now - start) / period) % 1) + 1) % 1;
     // Idle sway (radians) around the user's chosen longitude, so India stays in view.
-    const sway = (now: number) => (reduceMotion ? 0 : Math.sin((now - start) / 4200) * (0.4 / zoom));
+    const sway = (now: number) => (reduceMotion ? 0 : Math.sin((now - start) / 4200) * (0.2 / zoom));
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
@@ -102,16 +131,36 @@ export function DotGlobe({ markers, hub = 0, focus = { lat: 20, lon: 78 }, zoom 
 
     // Rotate a unit vector by the current view (Y axis via longitude offset, then X tilt).
     let viewY = rotY;
-    const project = (v: [number, number, number], R: number, cx: number, cy: number) => {
+    const projectXYZ = (x: number, y: number, z: number, R: number, cx: number, cy: number) => {
       const cosY = Math.cos(viewY);
       const sinY = Math.sin(viewY);
-      const x1 = v[0] * cosY + v[2] * sinY;
-      const z1 = -v[0] * sinY + v[2] * cosY;
+      const x1 = x * cosY + z * sinY;
+      const z1 = -x * sinY + z * cosY;
       const cosX = Math.cos(rotX);
       const sinX = Math.sin(rotX);
-      const y2 = v[1] * cosX - z1 * sinX;
-      const z2 = v[1] * sinX + z1 * cosX;
+      const y2 = y * cosX - z1 * sinX;
+      const z2 = y * sinX + z1 * cosX;
       return { x: cx + x1 * R, y: cy - y2 * R, z: z2 };
+    };
+    const project = (v: [number, number, number], R: number, cx: number, cy: number) =>
+      projectXYZ(v[0], v[1], v[2], R, cx, cy);
+
+    // Trace a ring, lifting the pen where it passes behind the globe.
+    const traceRing = (ring: Float32Array, R: number, cx: number, cy: number) => {
+      let pen = false;
+      let allFront = true;
+      for (let j = 0; j < ring.length; j += 3) {
+        const p = projectXYZ(ring[j], ring[j + 1], ring[j + 2], R, cx, cy);
+        if (p.z > 0) {
+          if (pen) ctx.lineTo(p.x, p.y);
+          else ctx.moveTo(p.x, p.y);
+          pen = true;
+        } else {
+          pen = false;
+          allFront = false;
+        }
+      }
+      return allFront;
     };
 
     const draw = (now: number) => {
@@ -153,14 +202,55 @@ export function DotGlobe({ markers, hub = 0, focus = { lat: 20, lon: 78 }, zoom 
       for (const [lat, lon] of dots) {
         const p = project(toVec(lat, lon), R, cx, cy);
         const depth = (p.z + 1) / 2; // 0 back .. 1 front
-        ctx.globalAlpha = p.z > 0 ? 0.25 + 0.55 * depth : 0.06;
-        const r = p.z > 0 ? 0.6 + 1.1 * depth : 0.6;
+        ctx.globalAlpha = p.z > 0 ? 0.12 + 0.3 * depth : 0.04;
+        const r = p.z > 0 ? 0.6 + 1.0 * depth : 0.6;
         ctx.fillRect(p.x - r / 2, p.y - r / 2, r, r);
       }
       ctx.globalAlpha = 1;
 
+      if (geo) {
+        // Other countries: faint outlines
+        ctx.strokeStyle = `${brand}59`;
+        ctx.lineWidth = 0.7;
+        ctx.lineJoin = "round";
+        for (const ring of geo.world) {
+          ctx.beginPath();
+          traceRing(ring, R, cx, cy);
+          ctx.stroke();
+        }
+
+        // India: soft tint
+        ctx.fillStyle = `${accent}26`;
+        for (const ring of geo.india) {
+          ctx.beginPath();
+          if (traceRing(ring, R, cx, cy)) ctx.fill();
+        }
+
+        // India: dense dot grid for detail
+        ctx.fillStyle = brand;
+        const d = geo.dots;
+        for (let j = 0; j < d.length; j += 3) {
+          const p = projectXYZ(d[j], d[j + 1], d[j + 2], R, cx, cy);
+          if (p.z <= 0) continue;
+          ctx.globalAlpha = 0.25 + 0.4 * p.z;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 0.5 + 0.7 * p.z * Math.min(zoom, 1.6), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // India: crisp outline
+        ctx.strokeStyle = brand;
+        ctx.lineWidth = 1.4;
+        for (const ring of geo.india) {
+          ctx.beginPath();
+          traceRing(ring, R, cx, cy);
+          ctx.stroke();
+        }
+      }
+
       // Arcs with a travelling pulse
-      const phase = reduceMotion ? 0.6 : ((now - start) / 2600) % 1;
+      const phase = reduceMotion ? 0.6 : cycle(now, 2600);
       arcs.forEach((arc, ai) => {
         const pts = arc.map((v) => project(v, R, cx, cy));
         ctx.lineWidth = 1.4;
@@ -198,7 +288,7 @@ export function DotGlobe({ markers, hub = 0, focus = { lat: 20, lon: 78 }, zoom 
         ctx.fill();
         ctx.stroke();
         if (isHub && !reduceMotion) {
-          const ring = ((now - start) / 1600) % 1;
+          const ring = cycle(now, 1600);
           ctx.strokeStyle = accent;
           ctx.globalAlpha = 1 - ring;
           ctx.lineWidth = 1.5;
@@ -278,6 +368,7 @@ export function DotGlobe({ markers, hub = 0, focus = { lat: 20, lon: 78 }, zoom 
     raf = requestAnimationFrame(tick);
 
     return () => {
+      cancelled = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
       io.disconnect();
