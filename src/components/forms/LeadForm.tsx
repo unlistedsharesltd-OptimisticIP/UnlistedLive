@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { submitLead, type LeadFormState } from "@/lib/actions/leads";
 import { getStoredSource } from "@/components/site/SourceTracker";
+import { ENQUIRE_EVENT, type EnquireDetail } from "@/components/shares/LotCalculator";
 import type { EnquiryType } from "@/lib/types";
 
 type Props = {
@@ -15,6 +16,8 @@ type Props = {
   showCompanyAndQuantity?: boolean;
   /** Show quantity only (share enquiry). */
   showQuantity?: boolean;
+  /** Show a Buy / Sell choice; also listens for the lot calculator's Buy/Sell buttons. */
+  showSide?: boolean;
 };
 
 export function LeadForm({
@@ -25,7 +28,24 @@ export function LeadForm({
   companyName,
   showCompanyAndQuantity = false,
   showQuantity = false,
+  showSide = false,
 }: Props) {
+  const [side, setSide] = useState<EnquireDetail["side"]>("buy");
+  const [quantity, setQuantity] = useState("");
+  const nameRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!showSide) return;
+    const onEnquire = (e: Event) => {
+      const { side: s, quantity: q } = (e as CustomEvent<EnquireDetail>).detail;
+      setSide(s);
+      setQuantity(String(q));
+      setTimeout(() => nameRef.current?.focus({ preventScroll: true }), 400);
+    };
+    window.addEventListener(ENQUIRE_EVENT, onEnquire);
+    return () => window.removeEventListener(ENQUIRE_EVENT, onEnquire);
+  }, [showSide]);
+
   const [state, action, pending] = useActionState<LeadFormState, FormData>(async (prev, fd) => {
     fd.set("source", getStoredSource());
     fd.set("page_path", window.location.pathname);
@@ -48,10 +68,27 @@ export function LeadForm({
       {/* Honeypot */}
       <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
 
+      {showSide && (
+        <fieldset>
+          <legend className="label">I want to</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {(["buy", "sell"] as const).map((s) => (
+              <label
+                key={s}
+                className={`flex cursor-pointer items-center justify-center rounded-full border py-2 text-sm font-semibold capitalize ${side === s ? "border-brand bg-brand-light text-brand" : "border-border text-muted"}`}
+              >
+                <input type="radio" name="side" value={s} checked={side === s} onChange={() => setSide(s)} className="sr-only" />
+                {s}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className="label" htmlFor="lf-name">Name *</label>
-          <input id="lf-name" name="name" required className="input" autoComplete="name" />
+          <input ref={nameRef} id="lf-name" name="name" required className="input" autoComplete="name" />
         </div>
         <div>
           <label className="label" htmlFor="lf-phone">Phone *</label>
@@ -85,8 +122,15 @@ export function LeadForm({
           )}
           {showQuantity && (
             <div>
-              <label className="label" htmlFor="lf-qty">Quantity (optional)</label>
-              <input id="lf-qty" name="quantity" className="input" inputMode="numeric" />
+              <label className="label" htmlFor="lf-qty">Quantity (shares, optional)</label>
+              <input
+                id="lf-qty"
+                name="quantity"
+                className="input"
+                inputMode="numeric"
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+              />
             </div>
           )}
         </>

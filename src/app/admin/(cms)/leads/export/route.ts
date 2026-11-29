@@ -2,7 +2,7 @@ import { getAdmin } from "@/lib/supabase/server";
 import type { Lead } from "@/lib/types";
 
 const COLUMNS: (keyof Lead)[] = [
-  "created_at", "enquiry_type", "name", "phone", "email", "company_name", "quantity", "message", "source", "page_path",
+  "created_at", "enquiry_type", "side", "name", "phone", "email", "company_name", "quantity", "message", "source", "page_path",
 ];
 
 // Quote every cell; neutralise spreadsheet formulas since lead data comes from the public.

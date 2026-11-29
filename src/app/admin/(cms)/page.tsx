@@ -132,7 +132,10 @@ export default async function AdminDashboard() {
                   <td className="py-2 text-muted">
                     {new Date(l.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" })}
                   </td>
-                  <td className="py-2">{TYPE_LABEL[l.enquiry_type]}</td>
+                  <td className="py-2">
+                    {TYPE_LABEL[l.enquiry_type]}
+                    {l.side && <span className="ml-1 capitalize text-muted">· {l.side}</span>}
+                  </td>
                   <td className="py-2 font-medium">{l.name}</td>
                   <td className="py-2">{l.company_name ?? "—"}</td>
                   <td className="py-2">{l.source ?? "—"}</td>

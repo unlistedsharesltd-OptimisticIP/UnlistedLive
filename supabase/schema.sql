@@ -224,3 +224,34 @@ create policy "public insert page views" on public.page_views
 drop policy if exists "admin read page views" on public.page_views;
 create policy "admin read page views" on public.page_views
   for select to authenticated using (public.is_admin());
+
+-- ---------------------------------------------------------------------------
+-- Stock page template (rich share detail). Tables are stored as
+-- { "columns": [...], "rows": [[label, v1, v2, ...], ...] } so they can be
+-- pasted straight from a spreadsheet in the CMS.
+-- ---------------------------------------------------------------------------
+alter table public.shares add column if not exists depository text;            -- 'NSDL', 'CDSL', 'NSDL & CDSL'
+alter table public.shares add column if not exists metrics jsonb not null default '{}'::jsonb;
+  -- { face_value, book_value, shares_outstanding, eps_ttm, dividend_per_share,
+  --   debt_equity, roe, roa, revenue_cr }
+alter table public.shares add column if not exists statements jsonb not null default '{}'::jsonb;
+  -- { annual: { income, balance, cashflow }, quarterly: { income, balance, cashflow } }
+alter table public.shares add column if not exists shareholding_table jsonb;     -- rows = categories, columns = periods
+alter table public.shares add column if not exists funding_table jsonb;          -- funding / allotment history
+alter table public.shares add column if not exists about jsonb not null default '{}'::jsonb;
+  -- { incorporated, headquarters, products, management, registrar, pan, website }
+alter table public.shares add column if not exists annual_reports jsonb not null default '[]'::jsonb;  -- [{label: year, value: url}]
+alter table public.shares add column if not exists announcements jsonb not null default '[]'::jsonb;   -- [{label: date, value: headline}]
+alter table public.shares add column if not exists price_events jsonb not null default '[]'::jsonb;    -- [{label: date, value: event}]
+alter table public.shares add column if not exists faqs jsonb not null default '[]'::jsonb;            -- [{label: question, value: answer}]
+
+-- Carry the original single-snapshot shareholding into the new table format.
+update public.shares
+set shareholding_table = jsonb_build_object(
+  'columns', jsonb_build_array('Category', 'Latest'),
+  'rows', (select jsonb_agg(jsonb_build_array(e->>'category', e->>'percent')) from jsonb_array_elements(shareholding) e)
+)
+where shareholding_table is null and jsonb_array_length(shareholding) > 0;
+
+-- Buy / sell intent on share enquiries.
+alter table public.leads add column if not exists side text check (side in ('buy', 'sell'));

@@ -1,16 +1,26 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { DRHP_STATUSES } from "@/config/site";
 import type { Share } from "@/lib/types";
 import { ShareCard } from "./ShareBits";
 
+const noSubscribe = () => () => {};
+
 export function SharesDirectory({ shares }: { shares: Share[] }) {
   const [query, setQuery] = useState("");
-  const [sector, setSector] = useState("");
+  const [chosenSector, setSector] = useState<string | null>(null);
   const [drhp, setDrhp] = useState("");
 
   const sectors = useMemo(() => [...new Set(shares.map((s) => s.sector))].sort(), [shares]);
+
+  // Sector links from share pages arrive as /shares?sector=Energy; the user's own choice wins.
+  const urlSector = useSyncExternalStore(
+    noSubscribe,
+    () => new URLSearchParams(window.location.search).get("sector") ?? "",
+    () => "",
+  );
+  const sector = chosenSector ?? (sectors.includes(urlSector) ? urlSector : "");
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();

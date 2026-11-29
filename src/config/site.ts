@@ -53,6 +53,29 @@ export const siteConfig = {
     { title: "Transfer", text: "Shares are transferred to your demat account once the deal is agreed." },
   ],
 
+  // "How to buy & sell" block on every share page.
+  buySell: {
+    steps: [
+      { title: "Enquire", text: "Choose the quantity and send a buy or sell enquiry. Our team calls you back to confirm the current indicative price." },
+      { title: "Confirm & KYC", text: "Share your KYC documents and agree the final price and quantity in writing." },
+      { title: "Payment & transfer", text: "Buyers pay to the seller's verified bank account; shares are transferred via a delivery instruction slip (DIS) from the seller's demat account." },
+      { title: "Settlement", text: "Shares are typically credited to the buyer's demat account within 1–3 working days of payment." },
+    ],
+    kycDocuments: [
+      "PAN card",
+      "Aadhaar or other address proof",
+      "Client Master List (CML) of your demat account",
+      "Cancelled cheque or bank statement",
+    ],
+  },
+
+  // Trust signals on share pages. Leave empty until you have real, verifiable entries —
+  // never publish placeholder testimonials or credentials.
+  trust: {
+    credentials: [] as string[],
+    testimonials: [] as { quote: string; name: string; role: string }[],
+  },
+
   office: {
     address: "Placeholder Address, Mumbai, Maharashtra, India",
     phone: "+91 99999 99999",

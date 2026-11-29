@@ -2,135 +2,549 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { getPriceHistory, getShareBySlug } from "@/lib/data";
-import { formatDate, formatINR } from "@/lib/format";
-import { CompanyLogo, DrhpBadge } from "@/components/shares/ShareBits";
-import { PriceChart } from "@/components/shares/PriceChart";
-import { LeadForm } from "@/components/forms/LeadForm";
 import { siteConfig } from "@/config/site";
+import { getPriceHistory, getPublishedArticles, getShareBySlug, getShares } from "@/lib/data";
+import { drhpLabel, formatDate, formatINR } from "@/lib/format";
+import { keyIndicators, priceStats } from "@/lib/indicators";
+import { shareFaqs } from "@/lib/share-faqs";
+import { CompanyLogo, ShareCard } from "@/components/shares/ShareBits";
+import { PriceChart } from "@/components/shares/PriceChart";
+import { FinancialStatements } from "@/components/shares/FinancialStatements";
+import { ShareholdingSection } from "@/components/shares/ShareholdingSection";
+import { LotCalculator } from "@/components/shares/LotCalculator";
+import { LeadForm } from "@/components/forms/LeadForm";
+import type { Share } from "@/lib/types";
 
 export async function generateMetadata({ params }: PageProps<"/shares/[slug]">): Promise<Metadata> {
   const share = await getShareBySlug((await params).slug);
   if (!share) return { title: "Share not found" };
+  const title = `${share.name} Unlisted Share Price Today`;
+  const description = `${share.name} unlisted share price ${formatINR(share.indicative_price)} (indicative), lot size ${share.lot_size}, ISIN ${share.isin ?? "—"}. Financials, shareholding, funding history and how to buy or sell ${share.name} shares.`;
   return {
-    title: `${share.name} Unlisted Share Price`,
-    description: `${share.name} (${share.sector}) indicative unlisted share price ${formatINR(share.indicative_price)}, lot size ${share.lot_size}, financials and shareholding. Indicative only.`,
+    title,
+    description,
     alternates: { canonical: `/shares/${share.slug}` },
+    openGraph: { title, description, type: "website", url: `/shares/${share.slug}` },
   };
 }
 
 export default function ShareDetailPage({ params }: PageProps<"/shares/[slug]">) {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
-      <Link href="/shares" className="text-sm font-medium text-brand">← All shares</Link>
-      <Suspense fallback={<p className="py-20 text-center text-muted">Loading…</p>}>
-        {params.then(({ slug }) => <ShareDetail slug={slug} />)}
-      </Suspense>
-    </div>
+    <Suspense fallback={<p className="py-20 text-center text-muted">Loading…</p>}>
+      {params.then(({ slug }) => (
+        <ShareDetail slug={slug} />
+      ))}
+    </Suspense>
+  );
+}
+
+const SECTIONS = [
+  ["chart", "Chart"],
+  ["indicators", "Indicators"],
+  ["financials", "Financials"],
+  ["shareholding", "Shareholding"],
+  ["funding", "Funding"],
+  ["about", "About"],
+  ["how-to-buy", "How to buy"],
+  ["news", "News"],
+  ["faq", "FAQ"],
+] as const;
+
+function Section({ id, eyebrow, title, children }: { id: string; eyebrow: string; title: string; children: React.ReactNode }) {
+  return (
+    <section id={id} className="card scroll-mt-28 p-5 sm:p-6">
+      <p className="eyebrow !text-accent-dark">{eyebrow}</p>
+      <h2 className="mb-4 mt-1 text-2xl font-bold">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function hasStatements(s: Share) {
+  return Object.values(s.statements ?? {}).some((p) => p && Object.keys(p).length > 0);
+}
+
+function BuyPanel({ share }: { share: Share }) {
+  return (
+    <>
+      <LotCalculator price={share.indicative_price} lotSize={share.lot_size} />
+      {siteConfig.whatsapp.number && (
+        <a
+          href={`https://wa.me/${siteConfig.whatsapp.number}?text=${encodeURIComponent(`Hi, I'm interested in ${share.name} unlisted shares.`)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn-outline mt-3 w-full py-2.5"
+        >
+          Chat on WhatsApp
+        </a>
+      )}
+    </>
   );
 }
 
 async function ShareDetail({ slug }: { slug: string }) {
   const share = await getShareBySlug(slug);
   if (!share) notFound();
-  const history = await getPriceHistory(share.id);
+  const [history, allShares, articles] = await Promise.all([getPriceHistory(share.id), getShares(), getPublishedArticles()]);
+
+  const stats = priceStats(history, share.indicative_price);
+  const indicators = keyIndicators(share.indicative_price, share.metrics ?? {}, stats);
+  const faqs = shareFaqs(share, stats.asOf);
+  const about = share.about ?? {};
+  const shortName = share.name.replace(/\s+(Ltd|Limited|Pvt|Private)\.?$/i, "");
+
+  const related = [
+    ...allShares.filter((s) => s.id !== share.id && s.sector === share.sector),
+    ...allShares.filter((s) => s.id !== share.id && s.sector !== share.sector),
+  ].slice(0, 8);
+  const mentions = articles.filter((a) => `${a.title} ${a.content}`.toLowerCase().includes(shortName.toLowerCase()));
+  const relatedArticles = (mentions.length ? mentions : articles).slice(0, 3);
+
+  const url = `${siteConfig.url.replace(/\/$/, "")}/shares/${share.slug}`;
+  const jsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "FinancialProduct",
+      name: `${share.name} unlisted shares`,
+      description: share.overview || `${share.name} unlisted shares (${share.sector}).`,
+      url,
+      category: share.sector,
+      identifier: share.isin ?? undefined,
+      provider: { "@type": "Organization", name: siteConfig.name, url: siteConfig.url },
+      disambiguatingDescription: siteConfig.complianceNotice,
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: siteConfig.url },
+        { "@type": "ListItem", position: 2, name: "All Shares", item: `${siteConfig.url.replace(/\/$/, "")}/shares` },
+        { "@type": "ListItem", position: 3, name: share.name, item: url },
+      ],
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.label, acceptedAnswer: { "@type": "Answer", text: f.value } })),
+    },
+  ];
+
+  const up = (stats.dayChange ?? 0) >= 0;
 
   return (
-    <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_380px]">
-      <div className="space-y-6">
-        {/* Header */}
-        <section className="card p-5">
-          <div className="flex items-start gap-4">
-            <CompanyLogo share={share} size={64} />
-            <div className="min-w-0 flex-1">
-              <h1 className="text-2xl font-bold sm:text-3xl">{share.name}</h1>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <DrhpBadge status={share.drhp_status} />
-                <span className="text-sm text-muted">{share.sector}</span>
+    <div className="mx-auto max-w-6xl px-4 py-6">
+      <script
+        type="application/ld+json"
+        // JSON-LD must be raw JSON; "<" is escaped so content can't close the script tag.
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+      />
+
+      {/* Breadcrumbs */}
+      <nav aria-label="Breadcrumb" className="text-sm text-muted">
+        <ol className="flex flex-wrap items-center gap-1">
+          <li>
+            <Link href="/" className="hover:text-brand">
+              Home
+            </Link>{" "}
+            /
+          </li>
+          <li>
+            <Link href="/shares" className="hover:text-brand">
+              All Shares
+            </Link>{" "}
+            /
+          </li>
+          <li>
+            <Link href={`/shares?sector=${encodeURIComponent(share.sector)}`} className="hover:text-brand">
+              {share.sector}
+            </Link>{" "}
+            /
+          </li>
+          <li aria-current="page" className="font-medium text-foreground">
+            {share.name}
+          </li>
+        </ol>
+      </nav>
+
+      <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-6">
+          {/* 1. Header / hero */}
+          <section className="card p-5 sm:p-6">
+            <div className="flex items-start gap-4">
+              <CompanyLogo share={share} size={64} />
+              <div className="min-w-0 flex-1">
+                <h1 className="text-2xl font-bold sm:text-3xl">{share.name}</h1>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                  <Link
+                    href={`/shares?sector=${encodeURIComponent(share.sector)}`}
+                    className="rounded-full bg-brand-light px-2.5 py-0.5 font-semibold text-brand hover:underline"
+                  >
+                    {share.sector}
+                  </Link>
+                  {share.isin && <span className="font-mono text-muted">ISIN {share.isin}</span>}
+                </div>
               </div>
             </div>
+
+            <div className="mt-6 flex flex-wrap items-end gap-x-6 gap-y-2">
+              <div>
+                <p className="text-xs text-muted">Indicative price</p>
+                <p className="text-4xl font-extrabold text-foreground">{formatINR(share.indicative_price)}</p>
+              </div>
+              {stats.dayChange !== null && stats.dayChangePct !== null && (
+                <p className={`pb-1 text-lg font-semibold ${up ? "text-accent-dark" : "text-red-600"}`}>
+                  {up ? "▲" : "▼"} {formatINR(Math.abs(stats.dayChange))} ({Math.abs(stats.dayChangePct).toFixed(2)}%)
+                </p>
+              )}
+            </div>
+            <p className="mt-1 text-xs text-muted">
+              {stats.asOf
+                ? `As on ${new Date(stats.asOf).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" })} IST · change vs previous update`
+                : `Updated ${formatDate(share.updated_at)}`}
+            </p>
+
+            <div className="mt-5 flex flex-wrap gap-2 text-xs font-semibold">
+              <span
+                className={`rounded-full px-3 py-1 ${share.drhp_status === "not_filed" ? "bg-slate-100 text-muted" : "bg-accent/10 text-accent-dark"}`}
+              >
+                DRHP filed: {share.drhp_status === "not_filed" ? "No" : "Yes"}
+                {share.drhp_status === "approved" && " · Approved"}
+              </span>
+              {share.depository && (
+                <span className="rounded-full bg-brand-light px-3 py-1 text-brand">Depository: {share.depository}</span>
+              )}
+              <span className="rounded-full bg-slate-100 px-3 py-1 text-muted">
+                Lot size: {share.lot_size.toLocaleString("en-IN")}
+              </span>
+            </div>
+          </section>
+
+          {/* Buy panel: here on phones, pinned in the right column on desktop */}
+          <div className="lg:hidden">
+            <BuyPanel share={share} />
           </div>
-          <dl className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <div className="col-span-2 sm:col-span-1">
-              <dt className="text-xs text-muted">Indicative price</dt>
-              <dd className="text-2xl font-bold text-brand">{formatINR(share.indicative_price)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">Lot size</dt>
-              <dd className="font-semibold">{share.lot_size} shares</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">ISIN</dt>
-              <dd className="font-mono text-sm font-semibold">{share.isin ?? "—"}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">Last updated</dt>
-              <dd className="text-sm font-semibold">{formatDate(share.updated_at)}</dd>
-            </div>
-          </dl>
-          <p className="mt-4 rounded-lg bg-warning-bg p-3 text-xs text-warning-fg">{siteConfig.complianceNotice}</p>
-        </section>
 
-        {/* Price chart */}
-        <section className="card p-5">
-          <h2 className="mb-4 text-lg font-semibold">Indicative price history</h2>
-          <PriceChart data={history} />
-        </section>
-
-        {/* Overview */}
-        {share.overview && (
-          <section className="card p-5">
-            <h2 className="mb-2 text-lg font-semibold">Company overview</h2>
-            <p className="whitespace-pre-line text-sm leading-relaxed text-foreground/90">{share.overview}</p>
-          </section>
-        )}
-
-        {/* Financials */}
-        {share.financials.length > 0 && (
-          <section className="card p-5">
-            <h2 className="mb-4 text-lg font-semibold">Key financials</h2>
-            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {share.financials.map((f) => (
-                <div key={f.label} className="rounded-lg bg-background p-3">
-                  <dt className="text-xs text-muted">{f.label}</dt>
-                  <dd className="mt-1 font-semibold">{f.value}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        )}
-
-        {/* Shareholding */}
-        {share.shareholding.length > 0 && (
-          <section className="card p-5">
-            <h2 className="mb-4 text-lg font-semibold">Shareholding pattern</h2>
-            <ul className="space-y-3">
-              {share.shareholding.map((h) => (
-                <li key={h.category}>
-                  <div className="mb-1 flex justify-between text-sm">
-                    <span>{h.category}</span>
-                    <span className="font-semibold">{h.percent}%</span>
-                  </div>
-                  <div className="h-2 rounded-full bg-background">
-                    <div className="h-2 rounded-full bg-brand" style={{ width: `${Math.min(100, h.percent)}%` }} />
-                  </div>
+          {/* Section nav */}
+          <nav
+            aria-label="Sections"
+            className="sticky top-[4.75rem] z-30 overflow-x-auto rounded-full border border-border bg-surface/90 px-1 py-1 backdrop-blur [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            <ul className="flex gap-1 whitespace-nowrap text-sm">
+              {SECTIONS.map(([id, label]) => (
+                <li key={id}>
+                  <a href={`#${id}`} className="block rounded-full px-3 py-1.5 text-muted hover:bg-brand-light hover:text-brand">
+                    {label}
+                  </a>
                 </li>
               ))}
             </ul>
+          </nav>
+
+          {/* 2. Price chart */}
+          <Section id="chart" eyebrow="Price snapshot" title="Indicative price history">
+            <PriceChart data={history} events={share.price_events ?? []} />
+          </Section>
+
+          {/* 3. Key indicators */}
+          <Section id="indicators" eyebrow="Key indicators" title="Valuation & fundamentals">
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {indicators.map((i) => (
+                <div key={i.label} className="rounded-xl bg-background p-3">
+                  <dt className="text-xs text-muted">{i.label}</dt>
+                  <dd className="mt-1 font-semibold tabular-nums">{i.value}</dd>
+                  {i.hint && <dd className="text-xs text-muted">{i.hint}</dd>}
+                </div>
+              ))}
+            </dl>
+            <p className="mt-3 text-xs text-muted">Ratios use the current indicative price and the latest reported figures.</p>
+          </Section>
+
+          {/* 4. Financial performance */}
+          <Section id="financials" eyebrow="Figures in ₹ Cr" title="Financials">
+            {share.financials.length > 0 && !hasStatements(share) && (
+              <dl className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {share.financials.map((f) => (
+                  <div key={f.label} className="rounded-xl bg-background p-3">
+                    <dt className="text-xs text-muted">{f.label}</dt>
+                    <dd className="mt-1 font-semibold">{f.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {hasStatements(share) ? (
+              <FinancialStatements statements={share.statements} />
+            ) : (
+              <p className="text-sm text-muted">Detailed statements will be published soon.</p>
+            )}
+          </Section>
+
+          {/* 5. Shareholding */}
+          <Section id="shareholding" eyebrow="Ownership" title="Shareholding pattern">
+            {share.shareholding_table ? (
+              <ShareholdingSection table={share.shareholding_table} />
+            ) : (
+              <p className="text-sm text-muted">Shareholding details will be published soon.</p>
+            )}
+          </Section>
+
+          {/* 6. Capital & fundraise history */}
+          <Section id="funding" eyebrow="Capital" title="Funding & allotment history">
+            {share.funding_table ? (
+              <div className="overflow-x-auto rounded-xl border border-border">
+                <table className="w-full min-w-[640px] text-sm">
+                  <thead className="bg-brand-dark text-left text-xs uppercase tracking-wide text-white">
+                    <tr>
+                      {share.funding_table.columns.map((c, i) => (
+                        <th key={c + i} className="px-4 py-3 font-semibold">
+                          {c}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {share.funding_table.rows.map((r, ri) => (
+                      <tr key={ri} className="border-t border-border odd:bg-background">
+                        {r.map((v, ci) => (
+                          <td
+                            key={ci}
+                            className={`px-4 py-3 ${ci === 0 ? "whitespace-nowrap font-semibold text-brand-dark" : ""}`}
+                          >
+                            {v || "—"}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="text-sm text-muted">Funding history will be published soon.</p>
+            )}
+          </Section>
+
+          {/* 7–8. About & annual reports */}
+          <Section id="about" eyebrow="Company" title={`About ${share.name}`}>
+            {share.overview && <p className="whitespace-pre-line text-sm leading-relaxed">{share.overview}</p>}
+            <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
+              {[
+                ["Incorporated", about.incorporated],
+                ["Headquarters / registered office", about.headquarters],
+                ["Registrar & transfer agent (RTA)", about.registrar],
+                ["PAN", about.pan],
+                ["ISIN", share.isin],
+                ["Depository", share.depository],
+              ]
+                .filter(([, v]) => v)
+                .map(([k, v]) => (
+                  <div key={k}>
+                    <dt className="text-xs text-muted">{k}</dt>
+                    <dd className="font-medium">{v}</dd>
+                  </div>
+                ))}
+              {about.website && (
+                <div>
+                  <dt className="text-xs text-muted">Website</dt>
+                  <dd>
+                    <a
+                      href={about.website}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      className="font-medium text-brand hover:underline"
+                    >
+                      {about.website.replace(/^https?:\/\//, "")}
+                    </a>
+                  </dd>
+                </div>
+              )}
+            </dl>
+            {about.products && (
+              <>
+                <h3 className="mt-6 font-semibold">Products & services</h3>
+                <p className="mt-1 whitespace-pre-line text-sm leading-relaxed">{about.products}</p>
+              </>
+            )}
+            {about.management && (
+              <>
+                <h3 className="mt-6 font-semibold">Management & board</h3>
+                <p className="mt-1 whitespace-pre-line text-sm leading-relaxed">{about.management}</p>
+              </>
+            )}
+            {share.annual_reports.length > 0 && (
+              <>
+                <h3 className="mt-6 font-semibold">Annual reports</h3>
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {share.annual_reports.map((r) => (
+                    <li key={r.label + r.value}>
+                      <a href={r.value} target="_blank" rel="noopener noreferrer nofollow" className="btn-outline py-1.5">
+                        {r.label} ↗
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </Section>
+
+          {/* 9. How to buy & sell */}
+          <Section id="how-to-buy" eyebrow="Process" title={`How to buy or sell ${shortName} shares`}>
+            <ol className="grid gap-4 sm:grid-cols-2">
+              {siteConfig.buySell.steps.map((s, i) => (
+                <li key={s.title} className="flex gap-3">
+                  <span className="outline-num text-3xl font-extrabold leading-none" aria-hidden>
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <div>
+                    <h3 className="font-semibold">{s.title}</h3>
+                    <p className="text-sm text-muted">{s.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <h3 className="mt-6 font-semibold">KYC documents needed</h3>
+            <ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
+              {siteConfig.buySell.kycDocuments.map((d) => (
+                <li key={d} className="flex gap-2">
+                  <span className="text-accent-dark" aria-hidden>
+                    ✓
+                  </span>
+                  {d}
+                </li>
+              ))}
+            </ul>
+            <div id="enquire" className="mt-6 scroll-mt-28">
+              <LeadForm
+                enquiryType="share_enquiry"
+                title={`Enquire about ${share.name}`}
+                submitLabel="Send enquiry"
+                shareId={share.id}
+                companyName={share.name}
+                showQuantity
+                showSide
+              />
+            </div>
+          </Section>
+
+          {/* 10. News & insights */}
+          <Section id="news" eyebrow="News & insights" title="Latest updates">
+            {share.announcements.length > 0 ? (
+              <ul className="divide-y divide-border">
+                {share.announcements.map((a) => (
+                  <li key={a.label + a.value} className="flex gap-4 py-3 text-sm">
+                    <span className="w-28 shrink-0 text-muted">{a.label}</span>
+                    <span>{a.value}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted">No recent announcements.</p>
+            )}
+            {relatedArticles.length > 0 && (
+              <>
+                <h3 className="mt-6 font-semibold">From the Knowledge Centre</h3>
+                <ul className="mt-2 grid gap-3 sm:grid-cols-3">
+                  {relatedArticles.map((a) => (
+                    <li key={a.id}>
+                      <Link
+                        href={`/knowledge-centre/${a.slug}`}
+                        className="block h-full rounded-xl bg-background p-4 hover:bg-brand-light"
+                      >
+                        <p className="font-semibold">{a.title}</p>
+                        <p className="mt-1 line-clamp-2 text-xs text-muted">{a.excerpt}</p>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </Section>
+
+          {/* 11. FAQ */}
+          <Section id="faq" eyebrow="FAQ" title={`${shortName} unlisted shares — FAQs`}>
+            <div className="space-y-2">
+              {faqs.map((f) => (
+                <details key={f.label} className="rounded-xl border border-border px-4 py-3">
+                  <summary className="cursor-pointer font-medium">{f.label}</summary>
+                  <p className="mt-2 text-sm text-muted">{f.value}</p>
+                </details>
+              ))}
+            </div>
+          </Section>
+
+          {/* 14. Trust (only shown when real entries are configured) */}
+          {(siteConfig.trust.credentials.length > 0 || siteConfig.trust.testimonials.length > 0) && (
+            <section className="card p-5 sm:p-6">
+              {siteConfig.trust.credentials.length > 0 && (
+                <ul className="flex flex-wrap gap-2 text-sm">
+                  {siteConfig.trust.credentials.map((c) => (
+                    <li key={c} className="rounded-full bg-brand-light px-3 py-1 font-medium text-brand">
+                      {c}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {siteConfig.trust.testimonials.length > 0 && (
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  {siteConfig.trust.testimonials.map((t) => (
+                    <figure key={t.name} className="rounded-xl bg-background p-4">
+                      <blockquote className="text-sm">“{t.quote}”</blockquote>
+                      <figcaption className="mt-2 text-xs text-muted">
+                        — {t.name}, {t.role}
+                      </figcaption>
+                    </figure>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* 12. Compliance footer */}
+          <section className="rounded-2xl border-2 border-warning-fg/25 bg-warning-bg p-5 text-sm text-warning-fg">
+            <p className="font-semibold">Indicative price, not an offer.</p>
+            <p className="mt-1">
+              {formatINR(share.indicative_price)} is an indicative price for {share.name} and is not an offer or solicitation to
+              buy or sell securities. {siteConfig.complianceNotice} Unlisted shares may be illiquid, carry limited disclosures and
+              can lose value. DRHP status: {drhpLabel(share.drhp_status)}.
+            </p>
+            <p className="mt-2 text-xs">
+              Last updated:{" "}
+              {new Date(stats.asOf ?? share.updated_at).toLocaleString("en-IN", {
+                dateStyle: "medium",
+                timeStyle: "short",
+                timeZone: "Asia/Kolkata",
+              })}{" "}
+              IST ·{" "}
+              <Link href="/disclaimer" className="underline">
+                Full disclaimer
+              </Link>
+            </p>
           </section>
-        )}
+        </div>
+
+        <aside className="hidden lg:block">
+          <div className="sticky top-24">
+            <BuyPanel share={share} />
+          </div>
+        </aside>
       </div>
 
-      {/* Enquiry form */}
-      <aside className="lg:sticky lg:top-20 lg:self-start">
-        <LeadForm
-          enquiryType="share_enquiry"
-          title={`Enquire about ${share.name}`}
-          shareId={share.id}
-          companyName={share.name}
-          showQuantity
-        />
-      </aside>
+      {/* Related stocks carousel */}
+      {related.length > 0 && (
+        <section className="mt-10">
+          <div className="mb-4 flex items-end justify-between">
+            <h2 className="text-2xl font-bold">Related unlisted shares</h2>
+            <Link href="/shares" className="text-sm font-semibold text-brand">
+              View all →
+            </Link>
+          </div>
+          <ul className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4">
+            {related.map((s) => (
+              <li key={s.id} className="w-72 shrink-0 snap-start">
+                <ShareCard share={s} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

@@ -1,7 +1,36 @@
+import type { DataTable } from "./table";
+
 export type DrhpStatus = "not_filed" | "filed" | "approved";
 
 export type FinancialItem = { label: string; value: string };
 export type ShareholdingItem = { category: string; percent: number };
+/** Generic label/value pair used for reports, announcements, events and FAQs. */
+export type Pair = { label: string; value: string };
+
+export type ShareMetrics = {
+  face_value?: number | null;
+  book_value?: number | null;
+  shares_outstanding?: number | null;
+  eps_ttm?: number | null;
+  dividend_per_share?: number | null;
+  debt_equity?: number | null;
+  roe?: number | null;
+  roa?: number | null;
+  revenue_cr?: number | null;
+};
+
+export type StatementKind = "income" | "balance" | "cashflow";
+export type Statements = Partial<Record<"annual" | "quarterly", Partial<Record<StatementKind, DataTable>>>>;
+
+export type ShareAbout = {
+  incorporated?: string;
+  headquarters?: string;
+  products?: string;
+  management?: string;
+  registrar?: string;
+  pan?: string;
+  website?: string;
+};
 
 export type Share = {
   id: string;
@@ -16,7 +45,16 @@ export type Share = {
   featured: boolean;
   overview: string;
   financials: FinancialItem[];
-  shareholding: ShareholdingItem[];
+  depository: string | null;
+  metrics: ShareMetrics;
+  statements: Statements;
+  shareholding_table: DataTable | null;
+  funding_table: DataTable | null;
+  about: ShareAbout;
+  annual_reports: Pair[];
+  announcements: Pair[];
+  price_events: Pair[];
+  faqs: Pair[];
   created_at: string;
   updated_at: string;
 };
@@ -51,4 +89,5 @@ export type Lead = {
   message: string | null;
   source: string | null;
   page_path: string | null;
+  side: "buy" | "sell" | null;
 };

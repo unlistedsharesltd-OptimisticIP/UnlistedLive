@@ -1,5 +1,6 @@
 import { slugify } from "./format";
-import type { DrhpStatus, FinancialItem, ShareholdingItem } from "./types";
+import { parseTable, type DataTable } from "./table";
+import type { DrhpStatus, FinancialItem, Pair, ShareAbout, ShareMetrics, Statements, StatementKind } from "./types";
 
 export type ShareInput = {
   name: string;
@@ -13,8 +14,29 @@ export type ShareInput = {
   featured: boolean;
   overview: string;
   financials: FinancialItem[];
-  shareholding: ShareholdingItem[];
+  // Rich stock-page fields: only set when the input includes them, so a CSV
+  // import without these columns never wipes data entered in the CMS.
+  shareholding_table?: DataTable | null;
+  funding_table?: DataTable | null;
+  statements?: Statements;
+  depository?: string | null;
+  metrics?: ShareMetrics;
+  about?: ShareAbout;
+  annual_reports?: Pair[];
+  announcements?: Pair[];
+  price_events?: Pair[];
+  faqs?: Pair[];
 };
+
+const METRIC_KEYS: (keyof ShareMetrics)[] = [
+  "face_value", "book_value", "shares_outstanding", "eps_ttm", "dividend_per_share",
+  "debt_equity", "roe", "roa", "revenue_cr",
+];
+const ABOUT_KEYS: (keyof ShareAbout)[] = [
+  "incorporated", "headquarters", "products", "management", "registrar", "pan", "website",
+];
+const STATEMENT_KINDS: StatementKind[] = ["income", "balance", "cashflow"];
+const PAIR_KEYS = ["annual_reports", "announcements", "price_events", "faqs"] as const;
 
 const DRHP: DrhpStatus[] = ["not_filed", "filed", "approved"];
 
@@ -52,7 +74,6 @@ export function parseShareInput(raw: Record<string, unknown>): { data: ShareInpu
     return { error: `${name}: indicative_price must be a number` };
 
   let financials: FinancialItem[];
-  let shareholding: ShareholdingItem[];
   try {
     financials = parseJsonArray(raw.financials)
       .map((f) => ({ label: str((f as FinancialItem).label), value: str((f as FinancialItem).value) }))
@@ -60,12 +81,73 @@ export function parseShareInput(raw: Record<string, unknown>): { data: ShareInpu
   } catch {
     return { error: `${name}: financials must be a JSON array of {label, value}` };
   }
+
+  const rich: Partial<ShareInput> = {};
+  const has = (k: string) => Object.prototype.hasOwnProperty.call(raw, k);
+  const table = (key: string, label: string): DataTable | null => {
+    try {
+      return parseTable(str(raw[key]));
+    } catch (e) {
+      throw new Error(`${name}: ${label} ${(e as Error).message}`);
+    }
+  };
+
   try {
-    shareholding = parseJsonArray(raw.shareholding)
-      .map((h) => ({ category: str((h as ShareholdingItem).category), percent: Number((h as ShareholdingItem).percent) }))
-      .filter((h) => h.category && Number.isFinite(h.percent));
-  } catch {
-    return { error: `${name}: shareholding must be a JSON array of {category, percent}` };
+    // Legacy import format: shareholding as [{category, percent}] → one "Latest" column.
+    if (has("shareholding")) {
+      const items = parseJsonArray(raw.shareholding) as { category?: unknown; percent?: unknown }[];
+      const rows = items.filter((h) => str(h.category)).map((h) => [str(h.category), str(h.percent)]);
+      rich.shareholding_table = rows.length ? { columns: ["Category", "Latest"], rows } : null;
+    }
+    if (has("shareholding_table")) rich.shareholding_table = table("shareholding_table", "shareholding table");
+    if (has("funding_table")) rich.funding_table = table("funding_table", "funding history");
+
+    if (STATEMENT_KINDS.some((k) => has(`stmt_annual_${k}`) || has(`stmt_quarterly_${k}`))) {
+      const statements: Statements = {};
+      for (const period of ["annual", "quarterly"] as const) {
+        for (const kind of STATEMENT_KINDS) {
+          const t = table(`stmt_${period}_${kind}`, `${period} ${kind} statement`);
+          if (t) statements[period] = { ...statements[period], [kind]: t };
+        }
+      }
+      rich.statements = statements;
+    }
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+
+  if (has("depository")) rich.depository = str(raw.depository) || null;
+
+  if (METRIC_KEYS.some((k) => has(`metric_${k}`))) {
+    const metrics: ShareMetrics = {};
+    for (const k of METRIC_KEYS) {
+      const v = str(raw[`metric_${k}`]).replace(/[₹,%\s]/g, "");
+      if (v === "") continue;
+      const n = Number(v);
+      if (!Number.isFinite(n)) return { error: `${name}: ${k.replace(/_/g, " ")} must be a number` };
+      metrics[k] = n;
+    }
+    rich.metrics = metrics;
+  }
+
+  if (ABOUT_KEYS.some((k) => has(`about_${k}`))) {
+    const about: ShareAbout = {};
+    for (const k of ABOUT_KEYS) {
+      const v = str(raw[`about_${k}`]);
+      if (v) about[k] = v;
+    }
+    rich.about = about;
+  }
+
+  for (const key of PAIR_KEYS) {
+    if (!has(key)) continue;
+    try {
+      rich[key] = parseJsonArray(raw[key])
+        .map((p) => ({ label: str((p as Pair).label), value: str((p as Pair).value) }))
+        .filter((p) => p.label && p.value);
+    } catch {
+      return { error: `${name}: ${key.replace(/_/g, " ")} must be a JSON array of {label, value}` };
+    }
   }
 
   const featuredRaw = raw.featured;
@@ -84,7 +166,7 @@ export function parseShareInput(raw: Record<string, unknown>): { data: ShareInpu
       featured,
       overview: str(raw.overview),
       financials,
-      shareholding,
+      ...rich,
     },
   };
 }

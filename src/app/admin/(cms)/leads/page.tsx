@@ -42,7 +42,10 @@ export default async function LeadsPage() {
             {leads.map((l) => (
               <tr key={l.id} className="border-b border-border align-top last:border-0">
                 <td className="whitespace-nowrap p-3 text-muted">{fmt(l.created_at)}</td>
-                <td className="whitespace-nowrap p-3">{TYPE_LABEL[l.enquiry_type]}</td>
+                <td className="whitespace-nowrap p-3">
+                  {TYPE_LABEL[l.enquiry_type]}
+                  {l.side && <span className="ml-1 rounded-full bg-brand-light px-2 py-0.5 text-xs font-semibold capitalize text-brand">{l.side}</span>}
+                </td>
                 <td className="p-3 font-medium">{l.name}</td>
                 <td className="whitespace-nowrap p-3"><a href={`tel:${l.phone}`} className="text-brand">{l.phone}</a></td>
                 <td className="p-3">{l.email ?? "—"}</td>

@@ -31,6 +31,7 @@ export async function submitLead(_prev: LeadFormState, fd: FormData): Promise<Le
     message: field(fd, "message", 2000) || null,
     source: field(fd, "source", 100) || null,
     page_path: field(fd, "page_path", 300) || null,
+    side: ["buy", "sell"].includes(field(fd, "side", 4)) ? field(fd, "side", 4) : null,
   };
 
   if (!ENQUIRY_TYPES.includes(enquiryType)) return { ok: false, message: "Invalid enquiry type." };
