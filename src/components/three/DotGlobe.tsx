@@ -173,7 +173,7 @@ export function DotGlobe({ markers, hub = 0, focus = { lat: 20, lon: 78 }, zoom 
 
       // Soft halo
       const halo = ctx.createRadialGradient(cx, cy, R * 0.7, cx, cy, R * 1.25);
-      halo.addColorStop(0, `${brand}22`);
+      halo.addColorStop(0, `${brand}12`);
       halo.addColorStop(1, `${brand}00`);
       ctx.fillStyle = halo;
       ctx.beginPath();
@@ -183,15 +183,15 @@ export function DotGlobe({ markers, hub = 0, focus = { lat: 20, lon: 78 }, zoom 
       // Sphere shading: lit from the top-left so it reads as a ball, not a disc.
       const shade = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.05, cx, cy, R);
       shade.addColorStop(0, "rgba(255,255,255,0.95)");
-      shade.addColorStop(0.55, `${brand}0d`);
-      shade.addColorStop(1, `${brand}24`);
+      shade.addColorStop(0.55, `${brand}06`);
+      shade.addColorStop(1, `${brand}12`);
       ctx.fillStyle = shade;
       ctx.beginPath();
       ctx.arc(cx, cy, R, 0, Math.PI * 2);
       ctx.fill();
 
       // Rim
-      ctx.strokeStyle = `${brand}33`;
+      ctx.strokeStyle = `${brand}26`;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.arc(cx, cy, R, 0, Math.PI * 2);
@@ -202,7 +202,7 @@ export function DotGlobe({ markers, hub = 0, focus = { lat: 20, lon: 78 }, zoom 
       for (const [lat, lon] of dots) {
         const p = project(toVec(lat, lon), R, cx, cy);
         const depth = (p.z + 1) / 2; // 0 back .. 1 front
-        ctx.globalAlpha = p.z > 0 ? 0.12 + 0.3 * depth : 0.04;
+        ctx.globalAlpha = p.z > 0 ? 0.08 + 0.2 * depth : 0.03;
         const r = p.z > 0 ? 0.6 + 1.0 * depth : 0.6;
         ctx.fillRect(p.x - r / 2, p.y - r / 2, r, r);
       }
@@ -210,7 +210,7 @@ export function DotGlobe({ markers, hub = 0, focus = { lat: 20, lon: 78 }, zoom 
 
       if (geo) {
         // Other countries: faint outlines
-        ctx.strokeStyle = `${brand}59`;
+        ctx.strokeStyle = `${brand}3d`;
         ctx.lineWidth = 0.7;
         ctx.lineJoin = "round";
         for (const ring of geo.world) {
@@ -220,7 +220,7 @@ export function DotGlobe({ markers, hub = 0, focus = { lat: 20, lon: 78 }, zoom 
         }
 
         // India: soft tint
-        ctx.fillStyle = `${accent}26`;
+        ctx.fillStyle = `${accent}14`;
         for (const ring of geo.india) {
           ctx.beginPath();
           if (traceRing(ring, R, cx, cy)) ctx.fill();
@@ -232,16 +232,16 @@ export function DotGlobe({ markers, hub = 0, focus = { lat: 20, lon: 78 }, zoom 
         for (let j = 0; j < d.length; j += 3) {
           const p = projectXYZ(d[j], d[j + 1], d[j + 2], R, cx, cy);
           if (p.z <= 0) continue;
-          ctx.globalAlpha = 0.25 + 0.4 * p.z;
+          ctx.globalAlpha = 0.12 + 0.2 * p.z;
           ctx.beginPath();
-          ctx.arc(p.x, p.y, 0.5 + 0.7 * p.z * Math.min(zoom, 1.6), 0, Math.PI * 2);
+          ctx.arc(p.x, p.y, 0.45 + 0.55 * p.z * Math.min(zoom, 1.6), 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.globalAlpha = 1;
 
         // India: crisp outline
-        ctx.strokeStyle = brand;
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = `${brand}99`;
+        ctx.lineWidth = 1.2;
         for (const ring of geo.india) {
           ctx.beginPath();
           traceRing(ring, R, cx, cy);
@@ -251,26 +251,39 @@ export function DotGlobe({ markers, hub = 0, focus = { lat: 20, lon: 78 }, zoom 
 
       // Arcs with a travelling pulse
       const phase = reduceMotion ? 0.6 : cycle(now, 2600);
+      ctx.lineCap = "round";
       arcs.forEach((arc, ai) => {
         const pts = arc.map((v) => project(v, R, cx, cy));
-        ctx.lineWidth = 1.4;
-        for (let s = 1; s < pts.length; s++) {
-          const a = pts[s - 1];
-          const b = pts[s];
-          if (a.z < -0.05 || b.z < -0.05) continue;
-          ctx.strokeStyle = `${accent}66`;
+        // White casing underneath, then a solid green line, so arcs read over the map.
+        for (const [style, width] of [["rgba(255,255,255,0.9)", 5], [accent, 2.4]] as const) {
+          ctx.strokeStyle = style;
+          ctx.lineWidth = width;
           ctx.beginPath();
-          ctx.moveTo(a.x, a.y);
-          ctx.lineTo(b.x, b.y);
+          let pen = false;
+          for (const p of pts) {
+            if (p.z < -0.05) {
+              pen = false;
+              continue;
+            }
+            if (pen) ctx.lineTo(p.x, p.y);
+            else ctx.moveTo(p.x, p.y);
+            pen = true;
+          }
           ctx.stroke();
         }
         const pulseT = (phase + ai * 0.17) % 1;
         const head = pts[Math.floor(pulseT * (pts.length - 1))];
         if (head.z > -0.05) {
+          ctx.shadowColor = accent;
+          ctx.shadowBlur = 12;
           ctx.fillStyle = accent;
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.5;
           ctx.beginPath();
-          ctx.arc(head.x, head.y, 2.6, 0, Math.PI * 2);
+          ctx.arc(head.x, head.y, 4, 0, Math.PI * 2);
           ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.stroke();
         }
       });
 

@@ -35,6 +35,8 @@ export function PageViewTracker() {
   const pathname = usePathname();
 
   useEffect(() => {
+    // Don't let local development visits pollute the live analytics.
+    if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)) return;
     const width = window.innerWidth;
     const payload = JSON.stringify({
       path: pathname,
