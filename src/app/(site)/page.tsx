@@ -124,7 +124,7 @@ export default async function HomePage() {
             <p className="mt-3 max-w-xl text-white/75">
               Tell us what you hold and we&apos;ll help you explore liquidity options.
             </p>
-            <Link href="/sell-esop" className="btn mt-6 bg-white px-6 py-3 text-base text-brand hover:bg-brand-light">
+            <Link href="/contact" className="btn mt-6 bg-white px-6 py-3 text-base text-brand hover:bg-brand-light">
               Get a callback <span aria-hidden>→</span>
             </Link>
           </div>

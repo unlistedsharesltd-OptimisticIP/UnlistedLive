@@ -55,7 +55,7 @@ export function Header() {
           <Nav />
         </nav>
 
-        <Link href="/sell-esop" className="btn-primary hidden xl:inline-flex">
+        <Link href="/contact" className="btn-primary hidden xl:inline-flex">
           Get a callback
         </Link>
 
