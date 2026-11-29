@@ -61,17 +61,47 @@ async function notifyAdmin(lead: Record<string, string | null>, typeLabel: strin
     return;
   }
 
-  const rows = Object.entries(lead)
-    .filter(([k, v]) => v && k !== "share_id" && k !== "enquiry_type")
-    .map(([k, v]) => `${k.replace(/_/g, " ")}: ${v}`)
-    .join("\n");
+  const fields: [string, string | null][] = [
+    ["Name", lead.name],
+    ["Phone", lead.phone],
+    ["Email", lead.email],
+    ["Wants to", lead.side ? lead.side.toUpperCase() : null],
+    ["Company / share", lead.company_name],
+    ["Quantity", lead.quantity],
+    ["Message", lead.message],
+    ["Source", lead.source],
+    ["Page", lead.page_path],
+  ];
+  const filled = fields.filter((f): f is [string, string] => !!f[1]);
+  const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
+  const leadsUrl = `${site}/admin/leads`;
+  // Visitor-supplied text goes into HTML, so escape it.
+  const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+  const html = `<div style="font-family:Arial,sans-serif;max-width:560px;color:#0f172a">
+  <h2 style="margin:0 0 4px;color:#0b3d91">${esc(typeLabel)}</h2>
+  <p style="margin:0 0 16px;color:#5b6474">New enquiry from the website</p>
+  <table style="border-collapse:collapse;width:100%;font-size:14px">
+    ${filled
+      .map(
+        ([k, v]) =>
+          `<tr><td style="padding:8px;border-bottom:1px solid #e2e8f0;color:#5b6474;width:140px;vertical-align:top">${esc(k)}</td><td style="padding:8px;border-bottom:1px solid #e2e8f0;white-space:pre-wrap">${k === "Phone" ? `<a href="tel:${esc(v.replace(/\s/g, ""))}">${esc(v)}</a>` : esc(v)}</td></tr>`,
+      )
+      .join("")}
+  </table>
+  <p style="margin:20px 0"><a href="${esc(leadsUrl)}" style="background:#0b3d91;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">View all leads</a></p>
+  <p style="font-size:12px;color:#5b6474">${lead.email ? "Reply to this email to respond to the visitor directly." : "No email given — call the visitor back."}</p>
+</div>`;
+  const text = `${typeLabel}\n\n${filled.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nView all leads: ${leadsUrl}`;
 
   try {
     const { error } = await new Resend(apiKey).emails.send({
       from,
       to,
-      subject: `New lead: ${typeLabel} — ${lead.name}${lead.company_name ? ` (${lead.company_name})` : ""}`,
-      text: `${typeLabel}\n\n${rows}\n\nView all leads: ${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/admin/leads`,
+      replyTo: lead.email ?? undefined,
+      subject: `New ${lead.side ? `${lead.side.toUpperCase()} ` : ""}enquiry: ${lead.name}${lead.company_name ? ` — ${lead.company_name}` : ""}`,
+      html,
+      text,
     });
     if (error) console.error("Lead email failed", error);
   } catch (e) {

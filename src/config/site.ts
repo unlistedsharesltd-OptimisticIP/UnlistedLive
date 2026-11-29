@@ -84,7 +84,8 @@ export const siteConfig = {
   },
 
   whatsapp: {
-    number: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "",
+    // Digits only, so "+91 98765 43210" also works.
+    number: (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "").replace(/\D/g, ""),
     message:
       process.env.NEXT_PUBLIC_WHATSAPP_MESSAGE ??
       "Hi Optimistic IP, I'd like to know more about unlisted shares.",
