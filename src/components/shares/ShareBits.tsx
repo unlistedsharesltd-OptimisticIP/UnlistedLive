@@ -45,7 +45,7 @@ export function ShareCard({ share }: { share: Share }) {
   return (
     <Link
       href={`/shares/${share.slug}`}
-      className="card flex flex-col gap-4 p-4 transition-shadow hover:shadow-md"
+      className="card flex flex-col gap-4 p-5 transition-all duration-300 hover:-translate-y-1 hover:border-brand/30 hover:shadow-xl hover:shadow-brand/10"
     >
       <div className="flex items-start gap-3">
         <CompanyLogo share={share} />

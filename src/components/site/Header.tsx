@@ -18,8 +18,8 @@ function NavItems({ mobile, onNavigate, pathname }: NavProps & { pathname: strin
       onClick={onNavigate}
       className={
         mobile
-          ? `block rounded-md px-3 py-3 text-base font-medium ${isActive(item.href) ? "bg-brand-light text-brand" : "text-foreground"}`
-          : `rounded-md px-3 py-2 text-sm font-medium ${isActive(item.href) ? "bg-brand-light text-brand" : "text-muted hover:text-foreground"}`
+          ? `block rounded-2xl px-4 py-3 text-base font-medium ${isActive(item.href) ? "bg-brand-light text-brand" : "text-foreground"}`
+          : `rounded-full px-3 py-2 text-sm font-medium ${isActive(item.href) ? "bg-brand-light text-brand" : "text-muted hover:text-foreground"}`
       }
     >
       {item.label}
@@ -45,8 +45,8 @@ export function Header() {
   const close = () => setOpen(false);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
+    <header className="sticky top-3 z-40 mx-3 mt-3 sm:mx-auto sm:w-[calc(100%-2rem)] sm:max-w-6xl">
+      <div className="flex h-14 items-center justify-between rounded-full border border-border bg-surface/85 pl-3 pr-2 shadow-lg shadow-brand/5 backdrop-blur-md">
         <Link href="/" onClick={close}>
           <Logo />
         </Link>
@@ -55,9 +55,13 @@ export function Header() {
           <Nav />
         </nav>
 
+        <Link href="/sell-esop" className="btn-primary hidden xl:inline-flex">
+          Get a callback
+        </Link>
+
         <button
           type="button"
-          className="rounded-md p-2 text-foreground lg:hidden"
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-light text-brand lg:hidden"
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
@@ -69,7 +73,7 @@ export function Header() {
       </div>
 
       {open && (
-        <nav className="border-t border-border bg-surface px-4 py-2 lg:hidden">
+        <nav className="mt-2 rounded-3xl border border-border bg-surface p-2 shadow-lg lg:hidden">
           <Nav mobile onNavigate={close} />
         </nav>
       )}

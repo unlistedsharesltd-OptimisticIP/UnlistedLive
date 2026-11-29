@@ -7,8 +7,8 @@ import { WhatsAppButton } from "@/components/site/WhatsAppButton";
 export default function SiteLayout({ children }: LayoutProps<"/">) {
   return (
     <>
-      <Header />
       <ComplianceBanner />
+      <Header />
       <main className="flex-1">{children}</main>
       <Footer />
       <WhatsAppButton />
