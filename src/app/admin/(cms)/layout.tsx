@@ -6,6 +6,7 @@ import { Logo } from "@/components/site/Logo";
 const nav = [
   { href: "/admin", label: "Dashboard" },
   { href: "/admin/shares", label: "Shares" },
+  { href: "/admin/prices", label: "Update Prices" },
   { href: "/admin/shares/import", label: "Bulk Import" },
   { href: "/admin/articles", label: "Knowledge Centre" },
   { href: "/admin/leads", label: "Leads" },

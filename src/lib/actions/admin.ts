@@ -66,6 +66,49 @@ export async function deleteShare(id: string) {
   redirect("/admin/shares");
 }
 
+export type PriceUpdateResult = { ok: boolean; message: string; errors: string[]; updated: string[] };
+
+/** Bulk indicative-price update. Each change is logged to price history by the DB trigger. */
+export async function updatePrices(updates: { id: string; price: number }[]): Promise<PriceUpdateResult> {
+  const supabase = await requireAdmin();
+  if (!Array.isArray(updates) || updates.length === 0) {
+    return { ok: false, message: "No price changes to save.", errors: [], updated: [] };
+  }
+  if (updates.length > 500) return { ok: false, message: "Too many updates at once.", errors: [], updated: [] };
+
+  const errors: string[] = [];
+  const valid = updates.filter((u) => {
+    const ok = typeof u.id === "string" && Number.isFinite(u.price) && u.price > 0 && u.price < 1e9;
+    if (!ok) errors.push(`Invalid price for one row (${String(u.price)}).`);
+    return ok;
+  });
+
+  const results = await Promise.all(
+    valid.map(async (u) => {
+      const { data, error } = await supabase
+        .from("shares")
+        .update({ indicative_price: Math.round(u.price * 100) / 100 })
+        .eq("id", u.id)
+        .select("id, name")
+        .maybeSingle();
+      if (error) errors.push(error.message);
+      else if (!data) errors.push("A share was not found (it may have been deleted).");
+      return data?.id as string | undefined;
+    }),
+  );
+  const updated = results.filter((id): id is string => !!id);
+
+  if (updated.length) updateTag("shares");
+  return {
+    ok: errors.length === 0,
+    message: updated.length
+      ? `Saved ${updated.length} price${updated.length === 1 ? "" : "s"}. The public pages and charts are updated.`
+      : "No prices were saved.",
+    errors,
+    updated,
+  };
+}
+
 export type ImportResult = { ok: boolean; message: string; errors: string[] };
 
 export async function importShares(rows: Record<string, unknown>[]): Promise<ImportResult> {

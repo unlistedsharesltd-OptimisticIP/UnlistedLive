@@ -71,7 +71,8 @@ export default async function AdminDashboard() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Dashboard</h1>
         <div className="flex flex-wrap gap-2">
-          <Link href="/admin/shares/new" className="btn-primary">+ New share</Link>
+          <Link href="/admin/prices" className="btn-primary">Update prices</Link>
+          <Link href="/admin/shares/new" className="btn-outline">+ New share</Link>
           <Link href="/admin/articles/new" className="btn-outline">+ New article</Link>
           <Link href="/admin/exhibition-kit" className="btn-outline">Exhibition QR</Link>
         </div>
