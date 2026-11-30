@@ -8,10 +8,12 @@ export type ShareInput = {
   isin: string | null;
   sector: string;
   drhp_status: DrhpStatus;
-  lot_size: number;
-  indicative_price: number;
+  lot_size: number | null;
+  indicative_price: number | null;
   logo_url: string | null;
   featured: boolean;
+  /** Visible on the public site. Only set when the input includes it. */
+  enabled?: boolean;
   overview: string;
   financials: FinancialItem[];
   // Rich stock-page fields: only set when the input includes them, so a CSV
@@ -30,7 +32,7 @@ export type ShareInput = {
 
 const METRIC_KEYS: (keyof ShareMetrics)[] = [
   "face_value", "book_value", "shares_outstanding", "eps_ttm", "dividend_per_share",
-  "debt_equity", "roe", "roa", "revenue_cr",
+  "debt_equity", "roe", "roa", "revenue_cr", "low_52w", "high_52w",
 ];
 const ABOUT_KEYS: (keyof ShareAbout)[] = [
   "incorporated", "headquarters", "products", "management", "registrar", "pan", "website",
@@ -66,12 +68,14 @@ export function parseShareInput(raw: Record<string, unknown>): { data: ShareInpu
   const drhpRaw = str(raw.drhp_status).toLowerCase().replace(/[\s-]+/g, "_").replace(/^drhp_/, "") || "not_filed";
   if (!DRHP.includes(drhpRaw as DrhpStatus)) return { error: `${name}: drhp_status must be one of ${DRHP.join(", ")}` };
 
-  const lot = Number(str(raw.lot_size) || 1);
-  if (!Number.isInteger(lot) || lot < 1) return { error: `${name}: lot_size must be a whole number ≥ 1` };
+  // Lot size and price may be left blank (shown as "on request").
+  const lotRaw = str(raw.lot_size);
+  const lot = lotRaw === "" ? null : Number(lotRaw);
+  if (lot !== null && (!Number.isInteger(lot) || lot < 1)) return { error: `${name}: lot_size must be a whole number ≥ 1` };
 
-  const price = Number(str(raw.indicative_price).replace(/[₹,\s]/g, ""));
-  if (!Number.isFinite(price) || price < 0 || str(raw.indicative_price) === "")
-    return { error: `${name}: indicative_price must be a number` };
+  const priceRaw = str(raw.indicative_price).replace(/[₹,\s]/g, "");
+  const price = priceRaw === "" ? null : Number(priceRaw);
+  if (price !== null && (!Number.isFinite(price) || price < 0)) return { error: `${name}: indicative_price must be a number` };
 
   let financials: FinancialItem[];
   try {
@@ -152,6 +156,7 @@ export function parseShareInput(raw: Record<string, unknown>): { data: ShareInpu
 
   const featuredRaw = raw.featured;
   const featured = featuredRaw === true || ["true", "yes", "1", "on"].includes(str(featuredRaw).toLowerCase());
+  if ("enabled" in raw) rich.enabled = raw.enabled === true || ["true", "yes", "1", "on"].includes(str(raw.enabled).toLowerCase());
 
   return {
     data: {
@@ -161,7 +166,7 @@ export function parseShareInput(raw: Record<string, unknown>): { data: ShareInpu
       sector,
       drhp_status: drhpRaw as DrhpStatus,
       lot_size: lot,
-      indicative_price: Math.round(price * 100) / 100,
+      indicative_price: price === null ? null : Math.round(price * 100) / 100,
       logo_url: str(raw.logo_url) || null,
       featured,
       overview: str(raw.overview),

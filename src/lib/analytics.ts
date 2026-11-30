@@ -13,6 +13,9 @@ type ViewRow = {
 
 export type Ranked = { label: string; count: number }[];
 
+/** Views per page path; visitors are counted once per day per browser. */
+export type PageStat = { path: string; views: number; visitors: number; viewsToday: number };
+
 export type TrafficSummary = {
   days: number;
   visitors: number; // sum of daily unique visitors
@@ -21,6 +24,7 @@ export type TrafficSummary = {
   pageViewsToday: number;
   daily: { day: string; label: string; visitors: number; views: number }[];
   pages: Ranked;
+  pageStats: PageStat[];
   sources: Ranked;
   countries: Ranked;
   devices: Ranked;
@@ -86,6 +90,19 @@ export async function getTrafficSummary(supabase: SupabaseClient, days = 30): Pr
   }));
   const today = daily[daily.length - 1];
 
+  // Every page, most viewed first.
+  const perPage = new Map<string, { views: number; ids: Set<string>; viewsToday: number }>();
+  for (const r of rows) {
+    const p = perPage.get(r.path) ?? { views: 0, ids: new Set<string>(), viewsToday: 0 };
+    p.views++;
+    p.ids.add(`${istDay(new Date(r.created_at))}:${r.visitor_id}`);
+    if (today && istDay(new Date(r.created_at)) === today.day) p.viewsToday++;
+    perPage.set(r.path, p);
+  }
+  const pageStats: PageStat[] = [...perPage.entries()]
+    .map(([path, p]) => ({ path, views: p.views, visitors: p.ids.size, viewsToday: p.viewsToday }))
+    .sort((a, b) => b.views - a.views || a.path.localeCompare(b.path));
+
   return {
     days,
     visitors: daily.reduce((n, d) => n + d.visitors, 0),
@@ -94,6 +111,7 @@ export async function getTrafficSummary(supabase: SupabaseClient, days = 30): Pr
     pageViewsToday: today?.views ?? 0,
     daily,
     pages: rank(rows.map((r) => r.path)),
+    pageStats,
     sources: rank(rows.map((r) => r.source || r.referrer_host || "Direct")),
     countries: rank(rows.map((r) => (r.country ? countryName(r.country) : "Unknown"))),
     devices: rank(rows.map((r) => r.device ?? "unknown")),

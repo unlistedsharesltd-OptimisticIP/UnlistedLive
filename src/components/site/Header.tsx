@@ -55,9 +55,15 @@ export function Header() {
           <Nav />
         </nav>
 
-        <Link href="/contact" className="btn-primary hidden xl:inline-flex">
-          Get a callback
-        </Link>
+        <div className="hidden items-center gap-2 lg:flex">
+          {/* /admin sends signed-out visitors to the login page, then back to the dashboard. */}
+          <Link href="/admin" className="btn-outline px-4 py-2 text-sm">
+            Admin login
+          </Link>
+          <Link href="/contact" className="btn-primary hidden xl:inline-flex">
+            Get a callback
+          </Link>
+        </div>
 
         <button
           type="button"
@@ -75,6 +81,9 @@ export function Header() {
       {open && (
         <nav className="mt-2 rounded-3xl border border-border bg-surface p-2 shadow-lg lg:hidden">
           <Nav mobile onNavigate={close} />
+          <Link href="/admin" onClick={close} className="btn-outline mt-2 w-full">
+            Admin login
+          </Link>
         </nav>
       )}
     </header>

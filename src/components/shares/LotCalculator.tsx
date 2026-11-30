@@ -7,15 +7,39 @@ export const ENQUIRE_EVENT = "oip:enquire";
 export type EnquireDetail = { side: "buy" | "sell"; quantity: number };
 
 /** Lot size × lots = total. Buy/Sell pre-fill the enquiry form (no online payment). */
-export function LotCalculator({ price, lotSize }: { price: number; lotSize: number }) {
+export function LotCalculator({ price, lotSize }: { price: number | null; lotSize: number | null }) {
   const [lots, setLots] = useState(1);
-  const lotPrice = price * lotSize;
-  const shares = lots * lotSize;
+  const shares = lots * (lotSize ?? 1);
 
   const enquire = (side: EnquireDetail["side"]) => {
     window.dispatchEvent(new CustomEvent<EnquireDetail>(ENQUIRE_EVENT, { detail: { side, quantity: shares } }));
     document.getElementById("enquire")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
+
+  const buttons = (
+    <div className="mt-4 grid grid-cols-2 gap-2">
+      <button type="button" onClick={() => enquire("buy")} className="btn-accent py-3">
+        Buy
+      </button>
+      <button type="button" onClick={() => enquire("sell")} className="btn-outline py-3">
+        Sell
+      </button>
+    </div>
+  );
+
+  if (!price || price <= 0 || !lotSize) {
+    return (
+      <div className="card p-5">
+        <p className="text-lg font-bold text-brand">{price && price > 0 ? formatINR(price) : "Price on request"}</p>
+        <p className="mt-1 text-sm text-muted">
+          Send an enquiry and our team will share the current {price && price > 0 ? "lot size" : "price and lot size"}.
+        </p>
+        {buttons}
+      </div>
+    );
+  }
+
+  const lotPrice = price * lotSize;
 
   return (
     <div className="card p-5">
@@ -64,14 +88,7 @@ export function LotCalculator({ price, lotSize }: { price: number; lotSize: numb
           <dd className="text-xl font-bold text-brand">{formatINR(lots * lotPrice)}</dd>
         </div>
       </dl>
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => enquire("buy")} className="btn-accent py-3">
-          Buy
-        </button>
-        <button type="button" onClick={() => enquire("sell")} className="btn-outline py-3">
-          Sell
-        </button>
-      </div>
+      {buttons}
       <p className="mt-3 text-center text-xs text-muted">
         Indicative total. Our team confirms the final price before any transaction.
       </p>

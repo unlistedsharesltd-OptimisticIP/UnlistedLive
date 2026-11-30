@@ -62,6 +62,8 @@ const METRIC_FIELDS: [keyof ShareMetrics, string][] = [
   ["debt_equity", "Debt / Equity"],
   ["roe", "RoE (%)"],
   ["roa", "RoA (%)"],
+  ["low_52w", "52-week low (₹)"],
+  ["high_52w", "52-week high (₹)"],
 ];
 const ABOUT_FIELDS: [Exclude<keyof ShareAbout, "products" | "management">, string][] = [
   ["incorporated", "Incorporated (year)"],
@@ -144,22 +146,21 @@ export function ShareForm({ share }: { share?: Share }) {
           </select>
         </div>
         <div>
-          <label className="label" htmlFor="lot_size">Lot size *</label>
-          <input id="lot_size" name="lot_size" type="number" min={1} step={1} required defaultValue={share?.lot_size ?? 1} className="input" />
+          <label className="label" htmlFor="lot_size">Lot size</label>
+          <input id="lot_size" name="lot_size" type="number" min={1} step={1} defaultValue={share ? (share.lot_size ?? "") : 1} className="input" />
         </div>
         <div>
-          <label className="label" htmlFor="indicative_price">Indicative price (₹) *</label>
+          <label className="label" htmlFor="indicative_price">Indicative price (₹)</label>
           <input
             id="indicative_price"
             name="indicative_price"
             type="number"
             min={0}
             step="0.01"
-            required
-            defaultValue={share?.indicative_price}
+            defaultValue={share?.indicative_price ?? ""}
             className="input"
           />
-          <p className="mt-1 text-xs text-muted">Changing the price adds a dated point to the public price chart.</p>
+          <p className="mt-1 text-xs text-muted">Changing the price adds a dated point to the public price chart. Leave blank to show “Price on request”.</p>
         </div>
         <div>
           <label className="label" htmlFor="logo_url">Logo URL</label>
@@ -167,10 +168,18 @@ export function ShareForm({ share }: { share?: Share }) {
         </div>
       </div>
 
-      <label className="flex items-center gap-2 text-sm font-medium">
-        <input type="checkbox" name="featured" defaultChecked={share?.featured} className="h-4 w-4" />
-        Featured on home page
-      </label>
+      <div className="flex flex-wrap gap-x-6 gap-y-2">
+        <label className="flex items-center gap-2 text-sm font-medium">
+          {/* Unchecked boxes aren't submitted; the hidden "false" comes first so a checked box wins. */}
+          <input type="hidden" name="enabled" value="false" />
+          <input type="checkbox" name="enabled" value="true" defaultChecked={share?.enabled ?? true} className="h-4 w-4" />
+          Enabled (visible on the website)
+        </label>
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <input type="checkbox" name="featured" defaultChecked={share?.featured} className="h-4 w-4" />
+          Featured on home page
+        </label>
+      </div>
 
       <div>
         <label className="label" htmlFor="overview">Company overview</label>

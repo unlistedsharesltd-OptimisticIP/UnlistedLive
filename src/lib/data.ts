@@ -17,7 +17,7 @@ export async function getShares(): Promise<Share[]> {
   cacheLife("minutes");
   const supabase = client();
   if (!supabase) return [];
-  const { data, error } = await supabase.from("shares").select("*").order("name");
+  const { data, error } = await supabase.from("shares").select("*").eq("enabled", true).order("name");
   if (error) throw error;
   return data as Share[];
 }
@@ -28,7 +28,7 @@ export async function getShareBySlug(slug: string): Promise<Share | null> {
   cacheLife("minutes");
   const supabase = client();
   if (!supabase) return null;
-  const { data, error } = await supabase.from("shares").select("*").eq("slug", slug).maybeSingle();
+  const { data, error } = await supabase.from("shares").select("*").eq("slug", slug).eq("enabled", true).maybeSingle();
   if (error) throw error;
   return data as Share | null;
 }

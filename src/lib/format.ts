@@ -5,6 +5,12 @@ const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR",
 
 export const formatINR = (n: number) => inr.format(n);
 
+/** A blank or 0 price means the price is not published ("on request"). */
+export const priceLabel = (n: number | null) => (n !== null && n > 0 ? formatINR(n) : "Price on request");
+
+/** True when a share has a published price. */
+export const hasPrice = (n: number | null): n is number => n !== null && n > 0;
+
 export const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 

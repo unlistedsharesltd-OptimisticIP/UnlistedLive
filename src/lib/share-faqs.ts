@@ -1,4 +1,4 @@
-import { drhpLabel, formatINR } from "./format";
+import { drhpLabel, formatINR, hasPrice } from "./format";
 import type { Pair, Share } from "./types";
 
 /**
@@ -8,7 +8,8 @@ import type { Pair, Share } from "./types";
 export function shareFaqs(share: Share, asOf: string | null): Pair[] {
   const name = share.name;
   const short = name.replace(/\s+(Ltd|Limited|Pvt|Private)\.?$/i, "");
-  const lotValue = formatINR(share.indicative_price * share.lot_size);
+  const price = hasPrice(share.indicative_price) ? share.indicative_price : null;
+  const lot = share.lot_size;
   const date = asOf
     ? new Date(asOf).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })
     : "the latest update";
@@ -27,7 +28,9 @@ export function shareFaqs(share: Share, asOf: string | null): Pair[] {
     },
     {
       label: `What is the ${short} unlisted share price today?`,
-      value: `The indicative price of ${name} is ${formatINR(share.indicative_price)} per share as of ${date}. Unlisted prices are indicative and the final transaction price is agreed before each deal.`,
+      value: price
+        ? `The indicative price of ${name} is ${formatINR(price)} per share as of ${date}. Unlisted prices are indicative and the final transaction price is agreed before each deal.`
+        : `The price of ${name} is shared on request. Send an enquiry on this page and our team will confirm the current price.`,
     },
     {
       label: `How can I buy ${short} unlisted shares?`,
@@ -39,11 +42,14 @@ export function shareFaqs(share: Share, asOf: string | null): Pair[] {
     },
     {
       label: `What is the minimum investment in ${short} shares?`,
-      value: `The minimum is one lot of ${share.lot_size.toLocaleString("en-IN")} shares, which is about ${lotValue} at the current indicative price.`,
+      value:
+        price && lot
+          ? `The minimum is one lot of ${lot.toLocaleString("en-IN")} shares, which is about ${formatINR(price * lot)} at the current indicative price.`
+          : `The minimum quantity is shared on request along with the price.`,
     },
     {
       label: `What is the lot size of ${short} unlisted shares?`,
-      value: `The lot size is ${share.lot_size.toLocaleString("en-IN")} shares.`,
+      value: lot ? `The lot size is ${lot.toLocaleString("en-IN")} shares.` : `The lot size is shared on request.`,
     },
     {
       label: `What is the ISIN of ${short}?`,

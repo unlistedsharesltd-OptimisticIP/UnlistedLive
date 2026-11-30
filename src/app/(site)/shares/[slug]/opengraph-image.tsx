@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { siteConfig } from "@/config/site";
 import { getShareBySlug } from "@/lib/data";
-import { drhpLabel, formatINR } from "@/lib/format";
+import { drhpLabel, priceLabel } from "@/lib/format";
 
 export const alt = "Unlisted share price card";
 export const size = { width: 1200, height: 630 };
@@ -36,7 +36,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
           <div style={{ fontSize: 68, fontWeight: 800, lineHeight: 1.1 }}>{name}</div>
           {share && (
             <div style={{ display: "flex", gap: 32, marginTop: 24, fontSize: 34 }}>
-              <span style={{ fontWeight: 800 }}>{formatINR(share.indicative_price)}</span>
+              <span style={{ fontWeight: 800 }}>{priceLabel(share.indicative_price)}</span>
               <span style={{ opacity: 0.85 }}>{share.sector}</span>
               <span style={{ opacity: 0.85 }}>{drhpLabel(share.drhp_status)}</span>
             </div>

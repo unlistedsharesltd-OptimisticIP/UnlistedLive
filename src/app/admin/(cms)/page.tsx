@@ -24,6 +24,17 @@ const TYPE_LABEL: Record<Lead["enquiry_type"], string> = {
 
 const fmt = (n: number) => n.toLocaleString("en-IN");
 
+const PAGE_NAMES: Record<string, string> = {
+  "/": "Home",
+  "/shares": "Shares directory",
+  "/sell-esop": "Sell ESOP",
+  "/knowledge-centre": "Knowledge Centre",
+  "/about": "About",
+  "/contact": "Contact",
+  "/disclaimer": "Disclaimer",
+  "/privacy-policy": "Privacy policy",
+};
+
 function RankedList({ title, items, empty }: { title: string; items: Ranked; empty: string }) {
   const max = Math.max(1, ...items.map((i) => i.count));
   return (
@@ -52,12 +63,19 @@ function RankedList({ title, items, empty }: { title: string; items: Ranked; emp
 
 export default async function AdminDashboard() {
   const supabase = await requireAdminPage();
-  const [[shares, articles, leads, recentLeads], traffic, latest] = await Promise.all([
+  const [[shares, articles, leads, recentLeads], traffic, latest, shareNames, articleNames] = await Promise.all([
     getCounts(supabase),
     getTrafficSummary(supabase, 30),
     supabase.from("leads").select("*").order("created_at", { ascending: false }).limit(5),
+    supabase.from("shares").select("slug, name"),
+    supabase.from("articles").select("slug, title"),
   ]);
   const latestLeads = (latest.data ?? []) as Lead[];
+
+  // Readable names for page paths (share and article pages by their slug).
+  const names = new Map<string, string>(Object.entries(PAGE_NAMES));
+  for (const s of (shareNames.data ?? []) as { slug: string; name: string }[]) names.set(`/shares/${s.slug}`, s.name);
+  for (const a of (articleNames.data ?? []) as { slug: string; title: string }[]) names.set(`/knowledge-centre/${a.slug}`, a.title);
 
   const tiles = [
     { label: "Visitors (30 days)", value: traffic.visitors, href: "#traffic" },
@@ -106,6 +124,44 @@ export default async function AdminDashboard() {
         <RankedList title="Countries" items={traffic.countries} empty="No page views yet." />
         <RankedList title="Devices" items={traffic.devices} empty="No page views yet." />
       </div>
+
+      <section id="page-views" className="card p-5">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-semibold">Views by page — last {traffic.days} days</h2>
+          <p className="text-xs text-muted">{fmt(traffic.pageStats.length)} pages viewed · most viewed first</p>
+        </div>
+        {traffic.pageStats.length === 0 ? (
+          <p className="text-sm text-muted">No page views yet.</p>
+        ) : (
+          <div className="max-h-[480px] overflow-auto">
+            <table className="w-full min-w-[560px] text-left text-sm">
+              <thead className="sticky top-0 bg-surface text-muted">
+                <tr>
+                  <th className="pb-2 font-medium">Page</th>
+                  <th className="pb-2 text-right font-medium">Views</th>
+                  <th className="pb-2 text-right font-medium">Visitors</th>
+                  <th className="pb-2 text-right font-medium">Views today</th>
+                </tr>
+              </thead>
+              <tbody>
+                {traffic.pageStats.map((p) => (
+                  <tr key={p.path} className="border-t border-border">
+                    <td className="py-2 pr-3">
+                      <a href={p.path} target="_blank" rel="noopener noreferrer" className="font-medium hover:text-brand">
+                        {names.get(p.path) ?? p.path}
+                      </a>
+                      {names.has(p.path) && <span className="block text-xs text-muted">{p.path}</span>}
+                    </td>
+                    <td className="py-2 text-right font-semibold tabular-nums">{fmt(p.views)}</td>
+                    <td className="py-2 text-right tabular-nums">{fmt(p.visitors)}</td>
+                    <td className="py-2 text-right tabular-nums text-muted">{fmt(p.viewsToday)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       <section className="card overflow-x-auto p-5">
         <div className="mb-3 flex items-center justify-between gap-3">

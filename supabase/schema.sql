@@ -123,7 +123,9 @@ security definer
 set search_path = public
 as $$
 begin
-  if tg_op = 'INSERT' or new.indicative_price is distinct from old.indicative_price then
+  -- A price of 0 means "price on request" and is not charted.
+  if new.indicative_price > 0
+     and (tg_op = 'INSERT' or new.indicative_price is distinct from old.indicative_price) then
     insert into public.share_price_history (share_id, price)
     values (new.id, new.indicative_price);
   end if;
@@ -255,3 +257,20 @@ where shareholding_table is null and jsonb_array_length(shareholding) > 0;
 
 -- Buy / sell intent on share enquiries.
 alter table public.leads add column if not exists side text check (side in ('buy', 'sell'));
+
+-- ---------------------------------------------------------------------------
+-- Enable / disable shares, and allow a blank price or lot size ("on request").
+-- ---------------------------------------------------------------------------
+alter table public.shares add column if not exists enabled boolean not null default true;
+alter table public.shares alter column indicative_price drop not null;
+alter table public.shares alter column lot_size drop not null;
+
+-- Disabled shares (and their price history) are visible to admins only.
+drop policy if exists "public read shares" on public.shares;
+create policy "public read shares" on public.shares
+  for select to anon, authenticated using (enabled or public.is_admin());
+drop policy if exists "public read price history" on public.share_price_history;
+create policy "public read price history" on public.share_price_history
+  for select to anon, authenticated using (
+    exists (select 1 from public.shares s where s.id = share_id and (s.enabled or public.is_admin()))
+  );

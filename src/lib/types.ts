@@ -17,6 +17,9 @@ export type ShareMetrics = {
   roe?: number | null;
   roa?: number | null;
   revenue_cr?: number | null;
+  /** 52-week range as entered (the price history extends it once it covers a year). */
+  low_52w?: number | null;
+  high_52w?: number | null;
 };
 
 export type StatementKind = "income" | "balance" | "cashflow";
@@ -39,10 +42,12 @@ export type Share = {
   isin: string | null;
   sector: string;
   drhp_status: DrhpStatus;
-  lot_size: number;
-  indicative_price: number;
+  lot_size: number | null;
+  indicative_price: number | null;
   logo_url: string | null;
   featured: boolean;
+  /** Visible on the public site. */
+  enabled: boolean;
   overview: string;
   financials: FinancialItem[];
   depository: string | null;

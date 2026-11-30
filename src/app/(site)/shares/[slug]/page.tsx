@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { siteConfig } from "@/config/site";
 import { getPriceHistory, getPublishedArticles, getShareBySlug, getShares } from "@/lib/data";
-import { drhpLabel, formatDate, formatINR } from "@/lib/format";
+import { drhpLabel, formatDate, formatINR, hasPrice, priceLabel } from "@/lib/format";
 import { keyIndicators, priceStats } from "@/lib/indicators";
 import { shareFaqs } from "@/lib/share-faqs";
 import { CompanyLogo, ShareCard } from "@/components/shares/ShareBits";
@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: PageProps<"/shares/[slug]">):
   const share = await getShareBySlug((await params).slug);
   if (!share) return { title: "Share not found" };
   const title = `${share.name} Unlisted Share Price Today`;
-  const description = `${share.name} unlisted share price ${formatINR(share.indicative_price)} (indicative), lot size ${share.lot_size}, ISIN ${share.isin ?? "—"}. Financials, shareholding, funding history and how to buy or sell ${share.name} shares.`;
+  const description = `${share.name} unlisted share price ${priceLabel(share.indicative_price)}${hasPrice(share.indicative_price) ? " (indicative)" : ""}${share.lot_size ? `, lot size ${share.lot_size}` : ""}, ISIN ${share.isin ?? "—"}. Financials, shareholding, funding history and how to buy or sell ${share.name} shares.`;
   return {
     title,
     description,
@@ -64,6 +64,26 @@ function hasStatements(s: Share) {
   return Object.values(s.statements ?? {}).some((p) => p && Object.keys(p).length > 0);
 }
 
+/** Paragraphs split on blank lines; an ALL-CAPS first line (e.g. "SNAPSHOT") becomes a sub-heading. */
+function Overview({ text }: { text: string }) {
+  return (
+    <div className="space-y-4 text-sm leading-relaxed">
+      {text.split(/\n\s*\n/).map((block, i) => {
+        const [first, ...rest] = block.trim().split("\n");
+        const heading = rest.length > 0 && /[A-Z]/.test(first) && !/[a-z]/.test(first) && first.length <= 90;
+        return heading ? (
+          <div key={i}>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-brand">{first}</h3>
+            <p className="mt-1 whitespace-pre-line">{rest.join("\n")}</p>
+          </div>
+        ) : (
+          <p key={i} className="whitespace-pre-line">{block.trim()}</p>
+        );
+      })}
+    </div>
+  );
+}
+
 function BuyPanel({ share }: { share: Share }) {
   return (
     <>
@@ -87,8 +107,9 @@ async function ShareDetail({ slug }: { slug: string }) {
   if (!share) notFound();
   const [history, allShares, articles] = await Promise.all([getPriceHistory(share.id), getShares(), getPublishedArticles()]);
 
-  const stats = priceStats(history, share.indicative_price);
-  const indicators = keyIndicators(share.indicative_price, share.metrics ?? {}, stats);
+  const price = share.indicative_price ?? 0; // 0 = price on request
+  const stats = priceStats(history, price);
+  const indicators = keyIndicators(price, share.metrics ?? {}, stats);
   const faqs = shareFaqs(share, stats.asOf);
   const about = share.about ?? {};
   const shortName = share.name.replace(/\s+(Ltd|Limited|Pvt|Private)\.?$/i, "");
@@ -189,9 +210,9 @@ async function ShareDetail({ slug }: { slug: string }) {
             <div className="mt-6 flex flex-wrap items-end gap-x-6 gap-y-2">
               <div>
                 <p className="text-xs text-muted">Indicative price</p>
-                <p className="text-4xl font-extrabold text-foreground">{formatINR(share.indicative_price)}</p>
+                <p className="text-4xl font-extrabold text-foreground">{priceLabel(share.indicative_price)}</p>
               </div>
-              {stats.dayChange !== null && stats.dayChangePct !== null && (
+              {hasPrice(share.indicative_price) && stats.dayChange !== null && stats.dayChangePct !== null && (
                 <p className={`pb-1 text-lg font-semibold ${up ? "text-accent-dark" : "text-red-600"}`}>
                   {up ? "▲" : "▼"} {formatINR(Math.abs(stats.dayChange))} ({Math.abs(stats.dayChangePct).toFixed(2)}%)
                 </p>
@@ -213,9 +234,11 @@ async function ShareDetail({ slug }: { slug: string }) {
               {share.depository && (
                 <span className="rounded-full bg-brand-light px-3 py-1 text-brand">Depository: {share.depository}</span>
               )}
-              <span className="rounded-full bg-slate-100 px-3 py-1 text-muted">
-                Lot size: {share.lot_size.toLocaleString("en-IN")}
-              </span>
+              {share.lot_size !== null && (
+                <span className="rounded-full bg-slate-100 px-3 py-1 text-muted">
+                  Lot size: {share.lot_size.toLocaleString("en-IN")}
+                </span>
+              )}
             </div>
           </section>
 
@@ -324,7 +347,7 @@ async function ShareDetail({ slug }: { slug: string }) {
 
           {/* 7–8. About & annual reports */}
           <Section id="about" eyebrow="Company" title={`About ${share.name}`}>
-            {share.overview && <p className="whitespace-pre-line text-sm leading-relaxed">{share.overview}</p>}
+            {share.overview && <Overview text={share.overview} />}
             <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
               {[
                 ["Incorporated", about.incorporated],
@@ -501,7 +524,10 @@ async function ShareDetail({ slug }: { slug: string }) {
           <section className="rounded-2xl border-2 border-warning-fg/25 bg-warning-bg p-5 text-sm text-warning-fg">
             <p className="font-semibold">Indicative price, not an offer.</p>
             <p className="mt-1">
-              {formatINR(share.indicative_price)} is an indicative price for {share.name} and is not an offer or solicitation to
+              {hasPrice(share.indicative_price)
+                ? `${formatINR(share.indicative_price)} is an indicative price for ${share.name}`
+                : `The price of ${share.name} is shared on request`}{" "}
+              and is not an offer or solicitation to
               buy or sell securities. {siteConfig.complianceNotice} Unlisted shares may be illiquid, carry limited disclosures and
               can lose value. DRHP status: {drhpLabel(share.drhp_status)}.
             </p>

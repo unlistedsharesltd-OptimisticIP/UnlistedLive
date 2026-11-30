@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { drhpLabel, formatINR, initials } from "@/lib/format";
+import { drhpLabel, initials, priceLabel } from "@/lib/format";
 import type { DrhpStatus, Share } from "@/lib/types";
 
 const badgeStyles: Record<DrhpStatus, string> = {
@@ -57,8 +57,8 @@ export function ShareCard({ share }: { share: Share }) {
       <div className="flex items-end justify-between">
         <div>
           <p className="text-xs text-muted">Indicative price</p>
-          <p className="text-xl font-bold text-brand">{formatINR(share.indicative_price)}</p>
-          <p className="text-xs text-muted">Lot size: {share.lot_size}</p>
+          <p className="text-xl font-bold text-brand">{priceLabel(share.indicative_price)}</p>
+          {share.lot_size !== null && <p className="text-xs text-muted">Lot size: {share.lot_size}</p>}
         </div>
         <DrhpBadge status={share.drhp_status} />
       </div>

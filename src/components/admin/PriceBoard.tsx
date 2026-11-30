@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { updatePrices, type PriceUpdateResult } from "@/lib/actions/admin";
-import { formatINR } from "@/lib/format";
+import { formatINR, priceLabel } from "@/lib/format";
 import { num } from "@/lib/table";
 import { parsePaste } from "@/lib/price-paste";
 
@@ -20,6 +20,8 @@ export type PriceRow = {
   updatedText: string;
   /** Not updated on today's IST date. */
   stale: boolean;
+  /** Visible on the public site. */
+  enabled: boolean;
 };
 
 const BIG_MOVE = 20; // % change that gets a "double-check" warning
@@ -71,7 +73,7 @@ export function PriceBoard({ rows }: { rows: PriceRow[] }) {
   };
 
   const save = () => {
-    const big = changes.filter((c) => Math.abs(((c.next - c.row.price) / c.row.price) * 100) >= BIG_MOVE);
+    const big = changes.filter((c) => c.row.price > 0 && Math.abs(((c.next - c.row.price) / c.row.price) * 100) >= BIG_MOVE);
     if (big.length && !confirm(`${big.length} price${big.length === 1 ? " moves" : "s move"} by ${BIG_MOVE}% or more:\n\n${big.map((c) => `${c.row.name}: ${formatINR(c.row.price)} → ${formatINR(c.next)}`).join("\n")}\n\nSave anyway?`)) {
       return;
     }
@@ -137,8 +139,8 @@ export function PriceBoard({ rows }: { rows: PriceRow[] }) {
             {shown.map((r) => {
               const raw = values[r.id] ?? "";
               const next = num(raw);
-              const pct = next !== null && next > 0 ? ((next - r.price) / r.price) * 100 : null;
-              const changed = pct !== null && next !== r.price;
+              const pct = next !== null && next > 0 && r.price > 0 ? ((next - r.price) / r.price) * 100 : null;
+              const changed = next !== null && next > 0 && next !== r.price;
               const big = pct !== null && Math.abs(pct) >= BIG_MOVE;
               const bad = raw.trim() !== "" && (next === null || next <= 0);
               return (
@@ -147,13 +149,14 @@ export function PriceBoard({ rows }: { rows: PriceRow[] }) {
                     <Link href={`/admin/shares/${r.id}`} className="font-semibold hover:text-brand">
                       {r.name}
                     </Link>
+                    {!r.enabled && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-muted">Hidden</span>}
                     <p className="text-xs text-muted">
                       {r.sector}
                       {r.isin && ` · ${r.isin}`}
                     </p>
                   </td>
                   <td className="p-3 text-right font-semibold tabular-nums">
-                    {formatINR(r.price)}
+                    {priceLabel(r.price)}
                     {r.previousPrice !== null && r.previousPrice !== r.price && (
                       <span className={`block text-xs font-normal ${r.price > r.previousPrice ? "text-accent-dark" : "text-red-600"}`}>
                         {r.price > r.previousPrice ? "▲" : "▼"} {(Math.abs((r.price - r.previousPrice) / r.previousPrice) * 100).toFixed(1)}% last change
@@ -173,7 +176,7 @@ export function PriceBoard({ rows }: { rows: PriceRow[] }) {
                       }}
                       inputMode="decimal"
                       aria-label={`New price for ${r.name}`}
-                      placeholder={String(r.price)}
+                      placeholder={r.price > 0 ? String(r.price) : "Not set"}
                       value={raw}
                       onChange={(e) => setValues((cur) => ({ ...cur, [r.id]: e.target.value }))}
                       onKeyDown={(e) => {
@@ -189,6 +192,8 @@ export function PriceBoard({ rows }: { rows: PriceRow[] }) {
                   <td className="p-3 text-right tabular-nums">
                     {bad ? (
                       <span className="text-xs text-red-600">Not a price</span>
+                    ) : changed && pct === null ? (
+                      <span className="text-xs font-semibold text-brand">First price</span>
                     ) : changed ? (
                       <span className={`font-semibold ${pct! >= 0 ? "text-accent-dark" : "text-red-600"}`}>
                         {pct! >= 0 ? "▲" : "▼"} {Math.abs(pct!).toFixed(2)}%

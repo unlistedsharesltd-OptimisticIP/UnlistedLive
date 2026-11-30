@@ -1,7 +1,7 @@
 import { requireAdminPage } from "@/lib/supabase/server";
 import { PriceBoard, type PriceRow } from "@/components/admin/PriceBoard";
 
-type ShareRow = { id: string; name: string; slug: string; isin: string | null; sector: string; indicative_price: number };
+type ShareRow = { id: string; name: string; slug: string; isin: string | null; sector: string; indicative_price: number | null; enabled: boolean };
 type HistoryRow = { share_id: string; price: number; recorded_at: string };
 
 const istDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
@@ -23,7 +23,7 @@ export default async function PricesPage() {
   const supabase = await requireAdminPage();
   const { data: shares, error } = await supabase
     .from("shares")
-    .select("id, name, slug, isin, sector, indicative_price")
+    .select("id, name, slug, isin, sector, indicative_price, enabled")
     .order("name");
   if (error) throw error;
 
@@ -50,7 +50,8 @@ export default async function PricesPage() {
       slug: s.slug,
       isin: s.isin,
       sector: s.sector,
-      price: Number(s.indicative_price),
+      price: Number(s.indicative_price ?? 0), // 0 = not set
+      enabled: s.enabled,
       previousPrice: prev ? Number(prev.price) : null,
       ...updatedLabel(last?.recorded_at ?? null),
     };

@@ -66,6 +66,19 @@ export async function deleteShare(id: string) {
   redirect("/admin/shares");
 }
 
+/** Show or hide shares on the public site. */
+export async function setSharesEnabled(ids: string[], enabled: boolean): Promise<{ ok: boolean; message: string }> {
+  const supabase = await requireAdmin();
+  if (!Array.isArray(ids) || ids.length === 0 || ids.some((id) => typeof id !== "string")) {
+    return { ok: false, message: "No shares selected." };
+  }
+  const { data, error } = await supabase.from("shares").update({ enabled: enabled === true }).in("id", ids).select("id");
+  if (error) return { ok: false, message: error.message };
+  updateTag("shares");
+  const n = data?.length ?? 0;
+  return { ok: true, message: `${n} share${n === 1 ? "" : "s"} ${enabled ? "enabled" : "disabled"}.` };
+}
+
 export type PriceUpdateResult = { ok: boolean; message: string; errors: string[]; updated: string[] };
 
 /** Bulk indicative-price update. Each change is logged to price history by the DB trigger. */

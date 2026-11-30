@@ -52,17 +52,22 @@ export function keyIndicators(price: number, m: ShareMetrics, stats: PriceStats)
   const bv = n(m.book_value);
   const div = n(m.dividend_per_share);
   const revenue = n(m.revenue_cr);
-  const marketCapCr = shares ? (price * shares) / 1e7 : null;
+  const marketCapCr = shares && price ? (price * shares) / 1e7 : null;
+  // Entered 52-week range, widened by any recorded prices.
+  const range = (entered: number | null, history: number | null, pick: (...v: number[]) => number) =>
+    entered !== null && history !== null ? pick(entered, history) : (entered ?? history);
+  const low52 = range(n(m.low_52w), stats.low52, Math.min);
+  const high52 = range(n(m.high_52w), stats.high52, Math.max);
 
   return [
     { label: "Face value", value: inr(n(m.face_value)) },
     { label: "Book value / share", value: inr(bv) },
-    { label: "52-week low", value: inr(stats.low52) },
-    { label: "52-week high", value: inr(stats.high52) },
+    { label: "52-week low", value: inr(low52) },
+    { label: "52-week high", value: inr(high52) },
     { label: "1-year return", value: pct(stats.return1y) },
-    { label: "P/E", value: times(eps && eps > 0 ? price / eps : null), hint: eps !== null && eps <= 0 ? "Loss-making" : undefined },
+    { label: "P/E", value: times(price && eps && eps > 0 ? price / eps : null), hint: eps !== null && eps <= 0 ? "Loss-making" : undefined },
     { label: "Price / Sales", value: times(marketCapCr && revenue ? marketCapCr / revenue : null) },
-    { label: "Price / Book", value: times(bv && bv > 0 ? price / bv : null) },
+    { label: "Price / Book", value: times(price && bv && bv > 0 ? price / bv : null) },
     { label: "Market cap", value: crore(marketCapCr) },
     { label: "Outstanding shares", value: shares === null ? "—" : shares.toLocaleString("en-IN") },
     { label: "Debt / Equity", value: n(m.debt_equity) === null ? "—" : n(m.debt_equity)!.toFixed(2) },
