@@ -17,11 +17,23 @@ const RED = "#dc2626";
 
 type Series = { name: string; color: string; values: (number | null)[] };
 
-/** Accounting style: negatives shown in red brackets. */
-function Amount({ v }: { v: string }) {
+/**
+ * Accounting style: negatives in brackets. Coloured by `change` when given
+ * (green = up vs previous period, red = down), otherwise negatives are red.
+ */
+function Amount({ v, change }: { v: string; change?: number | null }) {
   const n = num(v);
   if (!v) return <>—</>;
-  return n !== null && n < 0 ? <span className="text-red-600">({v.replace(/^\s*-/, "")})</span> : <>{v}</>;
+  const text = n !== null && n < 0 ? `(${v.replace(/^\s*-/, "")})` : v;
+  const tone =
+    change !== undefined && change !== null && Number.isFinite(change)
+      ? change >= 0
+        ? "text-accent-dark"
+        : "text-red-600"
+      : n !== null && n < 0
+        ? "text-red-600"
+        : "";
+  return <span className={tone}>{text}</span>;
 }
 
 function Change({ value }: { value: number | null }) {
@@ -230,15 +242,19 @@ export function FinancialStatements({ statements }: { statements: Statements }) 
                       {r[0]}
                     </span>
                   </td>
-                  {r.slice(1).map((v, ci) => (
-                    <td
-                      key={ci}
-                      className={`whitespace-nowrap px-3 py-2.5 text-right tabular-nums ${ci === last - 1 ? "border-l-2 border-brand font-semibold" : ""}`}
-                    >
-                      <Amount v={v} />
-                      {ci === last - 1 && last > 1 && <Change value={pctChange(num(r[last - 1]), num(r[last]))} />}
-                    </td>
-                  ))}
+                  {r.slice(1).map((v, ci) => {
+                    const isLatest = ci === last - 1;
+                    const change = isLatest && last > 1 ? pctChange(num(r[last - 1]), num(r[last])) : undefined;
+                    return (
+                      <td
+                        key={ci}
+                        className={`whitespace-nowrap px-3 py-2.5 text-right tabular-nums ${isLatest ? "border-l-2 border-brand font-semibold" : ""}`}
+                      >
+                        <Amount v={v} change={change} />
+                        {change !== undefined && <Change value={change} />}
+                      </td>
+                    );
+                  })}
                 </tr>
               );
             })}
