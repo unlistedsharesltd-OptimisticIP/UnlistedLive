@@ -2,6 +2,10 @@
 [build]
   command = "npm run build"
   publish = ".next"
+  # The site now deploys on Vercel. "exit 0" makes Netlify cancel every build, so
+  # pushes use no Netlify credits and the current Netlify deploy stays live.
+  # Delete this line to let Netlify build again.
+  ignore = "exit 0"
 
 [build.environment]
   NODE_VERSION = "22"
