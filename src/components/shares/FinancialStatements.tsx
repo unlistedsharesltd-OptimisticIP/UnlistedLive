@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { niceTicks, tooltipClass, useSize } from "./chart-utils";
 import { num, pctChange } from "@/lib/table";
 import type { Statements, StatementKind } from "@/lib/types";
 
@@ -25,6 +25,80 @@ function Badge({ change }: { change: number | null }) {
   );
 }
 
+const M = { top: 10, right: 8, bottom: 24, left: 52 }; // plot margins
+
+/** Bar chart drawn as plain SVG; negative values are red and hang below zero. */
+function Bars({ data, name }: { data: { period: string; value: number }[]; name: string }) {
+  const [ref, { width, height }] = useSize<HTMLDivElement>();
+  const [active, setActive] = useState<number | null>(null);
+
+  const w = Math.max(0, width - M.left - M.right);
+  const h = Math.max(0, height - M.top - M.bottom);
+  const values = data.map((d) => d.value);
+  const ticks = niceTicks(Math.min(0, ...values), Math.max(0, ...values), 5);
+  const lo = ticks[0];
+  const range = ticks[ticks.length - 1] - lo || 1;
+  const y = (v: number) => M.top + h - ((v - lo) / range) * h;
+  const band = w / data.length;
+  const barW = Math.min(44, band * 0.8);
+
+  const bar = (i: number, v: number) => {
+    const x0 = M.left + i * band + (band - barW) / 2;
+    const top = Math.min(y(v), y(0));
+    const bh = Math.abs(y(v) - y(0));
+    const r = Math.min(4, barW / 2, bh);
+    // Round the end away from zero.
+    return v >= 0
+      ? `M${x0},${top + bh}V${top + r}Q${x0},${top} ${x0 + r},${top}H${x0 + barW - r}Q${x0 + barW},${top} ${x0 + barW},${top + r}V${top + bh}Z`
+      : `M${x0},${top}V${top + bh - r}Q${x0},${top + bh} ${x0 + r},${top + bh}H${x0 + barW - r}Q${x0 + barW},${top + bh} ${x0 + barW},${top + bh - r}V${top}Z`;
+  };
+  const a = active !== null ? data[active] : null;
+  const ax = active !== null ? M.left + active * band + band / 2 : 0;
+
+  return (
+    <div ref={ref} className="relative h-48 w-full">
+      {width > 0 && (
+        <svg
+          width={width}
+          height={height}
+          className="block touch-pan-y select-none"
+          onPointerLeave={() => setActive(null)}
+          role="img"
+          aria-label={`${name} chart`}
+        >
+          {ticks.map((v) => (
+            <g key={v}>
+              <line x1={M.left} x2={M.left + w} y1={y(v)} y2={y(v)} stroke="var(--border)" />
+              <text x={M.left - 8} y={y(v)} dy="0.32em" textAnchor="end" fontSize={11} fill="var(--muted)">
+                {v.toLocaleString("en-IN")}
+              </text>
+            </g>
+          ))}
+          {data.map((d, i) => (
+            <g key={d.period + i} onPointerEnter={() => setActive(i)} onPointerDown={() => setActive(i)}>
+              <rect x={M.left + i * band} y={M.top} width={band} height={h} fill={active === i ? "var(--brand-light)" : "transparent"} />
+              <path d={bar(i, d.value)} fill={d.value < 0 ? "#dc2626" : "var(--brand)"} />
+              <text x={M.left + i * band + band / 2} y={M.top + h + 16} textAnchor="middle" fontSize={11} fill="var(--muted)">
+                {d.period}
+              </text>
+            </g>
+          ))}
+        </svg>
+      )}
+      {a && (
+        <div
+          className={tooltipClass}
+          style={{ top: M.top, left: ax, transform: ax > width / 2 ? "translateX(calc(-100% - 12px))" : "translateX(12px)" }}
+        >
+          <p className="text-muted">{a.period}</p>
+          <p className="text-sm font-semibold">{a.value.toLocaleString("en-IN")}</p>
+          <p className="text-muted">{name}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function FinancialStatements({ statements }: { statements: Statements }) {
   const periods = (["annual", "quarterly"] as const).filter((p) => statements[p] && Object.keys(statements[p]!).length);
   const [period, setPeriod] = useState(periods[0]);
@@ -39,7 +113,9 @@ export function FinancialStatements({ statements }: { statements: Statements }) 
   const last = valueCols.length; // index into row (row[0] is the label)
   const selected = table.rows[Math.min(rowIdx, table.rows.length - 1)];
   const chartData = selected
-    ? valueCols.map((c, i) => ({ period: c, value: num(selected[i + 1]) })).filter((d) => d.value !== null)
+    ? valueCols
+        .map((c, i) => ({ period: c, value: num(selected[i + 1]) }))
+        .filter((d): d is { period: string; value: number } => d.value !== null)
     : [];
 
   return (
@@ -133,25 +209,7 @@ export function FinancialStatements({ statements }: { statements: Statements }) 
           <p className="mb-2 text-sm font-semibold">
             {selected[0]} <span className="font-normal text-muted">— click any row to chart it</span>
           </p>
-          <div className="h-48 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} margin={{ top: 4, right: 8, bottom: 0, left: -8 }}>
-                <CartesianGrid stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="period" tick={{ fontSize: 11, fill: "var(--muted)" }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: "var(--muted)" }} axisLine={false} tickLine={false} />
-                <Tooltip
-                  cursor={{ fill: "var(--brand-light)" }}
-                  formatter={(v) => [Number(v).toLocaleString("en-IN"), selected[0]]}
-                  contentStyle={{ borderRadius: 8, borderColor: "var(--border)", fontSize: 13 }}
-                />
-                <Bar dataKey="value" radius={[4, 4, 0, 0]} maxBarSize={44}>
-                  {chartData.map((d) => (
-                    <Cell key={d.period} fill={(d.value ?? 0) < 0 ? "#dc2626" : "var(--brand)"} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <Bars data={chartData} name={selected[0]} />
         </div>
       )}
     </div>

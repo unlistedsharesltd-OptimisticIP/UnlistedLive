@@ -1,11 +1,61 @@
 "use client";
 
 import { useState } from "react";
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { num, type DataTable } from "@/lib/table";
 
 // Fixed order, never cycled: categories beyond six are folded into "Other".
 const COLORS = ["#0b3d91", "#10a37f", "#d97706", "#7c3aed", "#0284c7", "#64748b"];
+
+const SIZE = 208;
+const C = SIZE / 2;
+const pt = (r: number, deg: number) => `${C + r * Math.cos((deg * Math.PI) / 180)},${C - r * Math.sin((deg * Math.PI) / 180)}`;
+
+/** Ring segment from angle a0 to a1 (degrees, anticlockwise from 3 o'clock). */
+function segment(a0: number, a1: number, ro: number, ri: number) {
+  const large = a1 - a0 > 180 ? 1 : 0;
+  return `M${pt(ro, a0)}A${ro},${ro} 0 ${large} 0 ${pt(ro, a1)}L${pt(ri, a1)}A${ri},${ri} 0 ${large} 1 ${pt(ri, a0)}Z`;
+}
+
+/** Donut chart drawn as plain SVG; hovering or tapping a segment shows it in the middle. */
+function Donut({ items }: { items: { category: string; percent: number }[] }) {
+  const [active, setActive] = useState<number | null>(null);
+  const total = items.reduce((s, r) => s + r.percent, 0) || 1;
+  const gap = items.length > 1 ? 1 : 0; // degrees between segments
+  const usable = 360 - gap * items.length;
+  const segs = items.map((it, i) => {
+    const before = items.slice(0, i).reduce((s, r) => s + r.percent, 0);
+    const a0 = (before / total) * usable + gap * i;
+    return { a0, a1: a0 + Math.min(359.99, (it.percent / total) * usable) };
+  });
+  const hit = active !== null ? items[active] : null;
+
+  return (
+    <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} className="mx-auto block" onPointerLeave={() => setActive(null)} aria-hidden>
+      {segs.map((sg, i) => (
+        <path
+          key={items[i].category}
+          d={segment(sg.a0, sg.a1, C * 0.95, C * 0.58)}
+          fill={COLORS[i]}
+          stroke="var(--surface)"
+          strokeWidth={2}
+          opacity={active === null || active === i ? 1 : 0.55}
+          onPointerEnter={() => setActive(i)}
+          onPointerDown={() => setActive(i)}
+        />
+      ))}
+      {hit && (
+        <>
+          <text x={C} y={C - 4} textAnchor="middle" fontSize={18} fontWeight={700} fill="var(--foreground)">
+            {hit.percent.toFixed(2)}%
+          </text>
+          <text x={C} y={C + 16} textAnchor="middle" fontSize={11} fill="var(--muted)">
+            {hit.category.length > 18 ? `${hit.category.slice(0, 17)}…` : hit.category}
+          </text>
+        </>
+      )}
+    </svg>
+  );
+}
 
 export function ShareholdingSection({ table }: { table: DataTable }) {
   const periods = table.columns.slice(1);
@@ -72,31 +122,7 @@ export function ShareholdingSection({ table }: { table: DataTable }) {
               </li>
             </ul>
           </div>
-          <div className="mx-auto h-52 w-52" aria-hidden>
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={items}
-                  dataKey="percent"
-                  nameKey="category"
-                  innerRadius="58%"
-                  outerRadius="95%"
-                  paddingAngle={1}
-                  stroke="var(--surface)"
-                  strokeWidth={2}
-                  isAnimationActive={false}
-                >
-                  {items.map((it, i) => (
-                    <Cell key={it.category} fill={COLORS[i]} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  formatter={(v, n) => [`${Number(v).toFixed(2)}%`, String(n)]}
-                  contentStyle={{ borderRadius: 8, borderColor: "var(--border)", fontSize: 13 }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
+          <Donut items={items} />
         </div>
       )}
     </div>
