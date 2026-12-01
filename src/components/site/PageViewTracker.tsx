@@ -30,24 +30,44 @@ function externalReferrer(): string {
   }
 }
 
-/** Sends one page view per route change to /api/track. Render inside <Suspense>. */
+const BOT = /bot|crawl|spider|slurp|preview|headless|lighthouse|pingdom|monitor/i;
+
+// Rough country from the browser's time zone (no IP lookup needed).
+const TZ_COUNTRY: Record<string, string> = {
+  "Asia/Kolkata": "IN", "Asia/Calcutta": "IN", "Asia/Dubai": "AE", "Asia/Singapore": "SG",
+  "Asia/Riyadh": "SA", "Asia/Qatar": "QA", "Asia/Kuwait": "KW", "Asia/Muscat": "OM",
+  "Europe/London": "GB", "America/New_York": "US", "America/Chicago": "US",
+  "America/Denver": "US", "America/Los_Angeles": "US", "America/Toronto": "CA",
+  "Australia/Sydney": "AU", "Australia/Melbourne": "AU",
+};
+
+/**
+ * Sends one page view per route change straight to Supabase (anon insert,
+ * allowed by RLS), so tracking uses no hosting requests. Render inside <Suspense>.
+ */
 export function PageViewTracker() {
   const pathname = usePathname();
 
   useEffect(() => {
     // Don't let local development visits pollute the live analytics.
     if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)) return;
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!url || !key || navigator.webdriver || BOT.test(navigator.userAgent)) return;
     const width = window.innerWidth;
-    const payload = JSON.stringify({
-      path: pathname,
-      visitorId: dailyVisitorId(),
-      source: getStoredSource(),
-      referrerHost: externalReferrer(),
-      device: width < 768 ? "mobile" : width < 1024 ? "tablet" : "desktop",
-    });
-    if (!navigator.sendBeacon?.("/api/track", new Blob([payload], { type: "application/json" }))) {
-      fetch("/api/track", { method: "POST", body: payload, keepalive: true }).catch(() => {});
-    }
+    fetch(`${url}/rest/v1/page_views`, {
+      method: "POST",
+      keepalive: true,
+      headers: { apikey: key, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({
+        path: pathname.slice(0, 300),
+        visitor_id: dailyVisitorId(),
+        source: getStoredSource() || null,
+        referrer_host: externalReferrer().slice(0, 120) || null,
+        country: TZ_COUNTRY[Intl.DateTimeFormat().resolvedOptions().timeZone] ?? null,
+        device: width < 768 ? "mobile" : width < 1024 ? "tablet" : "desktop",
+      }),
+    }).catch(() => {});
   }, [pathname]);
 
   return null;

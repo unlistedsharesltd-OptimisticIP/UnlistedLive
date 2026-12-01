@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { drhpLabel, initials, priceLabel } from "@/lib/format";
 import type { DrhpStatus, Share } from "@/lib/types";
 

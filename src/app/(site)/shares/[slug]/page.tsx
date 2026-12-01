@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { siteConfig } from "@/config/site";
@@ -14,6 +14,14 @@ import { ShareholdingSection } from "@/components/shares/ShareholdingSection";
 import { LotCalculator } from "@/components/shares/LotCalculator";
 import { LeadForm } from "@/components/forms/LeadForm";
 import type { Share } from "@/lib/types";
+
+/** Pre-builds enabled shares so their pages are served from the CDN cache. Shares
+ * enabled later are built on their first visit and cached the same way. */
+export async function generateStaticParams() {
+  const shares = await getShares();
+  // At least one entry is required; an unknown slug simply 404s.
+  return shares.length ? shares.map((s) => ({ slug: s.slug })) : [{ slug: "none" }];
+}
 
 export async function generateMetadata({ params }: PageProps<"/shares/[slug]">): Promise<Metadata> {
   const share = await getShareBySlug((await params).slug);

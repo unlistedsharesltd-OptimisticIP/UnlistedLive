@@ -3,7 +3,8 @@ import { getPublicClient } from "./supabase/public";
 import type { Article, PricePoint, Share } from "./types";
 
 // Public, cached reads. CMS server actions call updateTag("shares"/"articles")
-// so edits show immediately; cacheLife is a backstop.
+// so edits show immediately; cacheLife ("hours") is a backstop for changes
+// made directly in Supabase, kept long so cached pages are rarely rebuilt.
 
 function client() {
   const supabase = getPublicClient();
@@ -14,7 +15,7 @@ function client() {
 export async function getShares(): Promise<Share[]> {
   "use cache";
   cacheTag("shares");
-  cacheLife("minutes");
+  cacheLife("hours");
   const supabase = client();
   if (!supabase) return [];
   const { data, error } = await supabase.from("shares").select("*").eq("enabled", true).order("name");
@@ -25,7 +26,7 @@ export async function getShares(): Promise<Share[]> {
 export async function getShareBySlug(slug: string): Promise<Share | null> {
   "use cache";
   cacheTag("shares");
-  cacheLife("minutes");
+  cacheLife("hours");
   const supabase = client();
   if (!supabase) return null;
   const { data, error } = await supabase.from("shares").select("*").eq("slug", slug).eq("enabled", true).maybeSingle();
@@ -36,7 +37,7 @@ export async function getShareBySlug(slug: string): Promise<Share | null> {
 export async function getPriceHistory(shareId: string): Promise<PricePoint[]> {
   "use cache";
   cacheTag("shares");
-  cacheLife("minutes");
+  cacheLife("hours");
   const supabase = client();
   if (!supabase) return [];
   const { data, error } = await supabase
@@ -51,7 +52,7 @@ export async function getPriceHistory(shareId: string): Promise<PricePoint[]> {
 export async function getPublishedArticles(): Promise<Article[]> {
   "use cache";
   cacheTag("articles");
-  cacheLife("minutes");
+  cacheLife("hours");
   const supabase = client();
   if (!supabase) return [];
   const { data, error } = await supabase
@@ -66,7 +67,7 @@ export async function getPublishedArticles(): Promise<Article[]> {
 export async function getArticleBySlug(slug: string): Promise<Article | null> {
   "use cache";
   cacheTag("articles");
-  cacheLife("minutes");
+  cacheLife("hours");
   const supabase = client();
   if (!supabase) return null;
   const { data, error } = await supabase

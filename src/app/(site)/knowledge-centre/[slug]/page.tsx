@@ -1,11 +1,18 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { getArticleBySlug } from "@/lib/data";
+import { getArticleBySlug, getPublishedArticles } from "@/lib/data";
 import { formatDate } from "@/lib/format";
+
+/** Pre-builds published articles so their pages are served from the CDN cache. */
+export async function generateStaticParams() {
+  const articles = await getPublishedArticles();
+  // At least one entry is required; an unknown slug simply 404s.
+  return articles.length ? articles.map((a) => ({ slug: a.slug })) : [{ slug: "none" }];
+}
 
 export async function generateMetadata({ params }: PageProps<"/knowledge-centre/[slug]">): Promise<Metadata> {
   const article = await getArticleBySlug((await params).slug);

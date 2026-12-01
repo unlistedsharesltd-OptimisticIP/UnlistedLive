@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { siteConfig } from "@/config/site";
 import { getShares } from "@/lib/data";
 import { ShareCard } from "@/components/shares/ShareBits";

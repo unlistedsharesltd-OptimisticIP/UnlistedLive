@@ -274,3 +274,41 @@ create policy "public read price history" on public.share_price_history
   for select to anon, authenticated using (
     exists (select 1 from public.shares s where s.id = share_id and (s.enabled or public.is_admin()))
   );
+
+-- ---------------------------------------------------------------------------
+-- Dashboard traffic totals, counted in the database so the admin dashboard
+-- downloads a few KB instead of every page-view row. Runs with the caller's
+-- rights, so only admins (RLS on page_views) see any numbers.
+-- ---------------------------------------------------------------------------
+create or replace function public.traffic_summary(p_days int default 30)
+returns jsonb
+language sql
+stable
+set search_path = public
+as $$
+  with v as (
+    select path, visitor_id, country,
+           coalesce(nullif(source, ''), nullif(referrer_host, ''), 'Direct') as src,
+           coalesce(device, 'unknown') as dev,
+           (created_at at time zone 'Asia/Kolkata')::date as day
+    from public.page_views
+    where created_at >= now() - make_interval(days => p_days)
+  ),
+  today as (select (now() at time zone 'Asia/Kolkata')::date as d)
+  select jsonb_build_object(
+    'daily', coalesce((select jsonb_agg(jsonb_build_object('day', day, 'views', views, 'visitors', visitors) order by day)
+                       from (select day, count(*) as views, count(distinct visitor_id) as visitors from v group by day) d), '[]'::jsonb),
+    'pages', coalesce((select jsonb_agg(jsonb_build_object('path', path, 'views', views, 'visitors', visitors, 'viewsToday', views_today) order by views desc, path)
+                       from (select path, count(*) as views, count(distinct (day, visitor_id)) as visitors,
+                                    count(*) filter (where day = (select d from today)) as views_today
+                             from v group by path) p), '[]'::jsonb),
+    'sources', coalesce((select jsonb_agg(jsonb_build_object('label', label, 'count', n) order by n desc)
+                         from (select src as label, count(*) as n from v group by src order by n desc limit 6) s), '[]'::jsonb),
+    'countries', coalesce((select jsonb_agg(jsonb_build_object('label', label, 'count', n) order by n desc)
+                           from (select country as label, count(*) as n from v group by country order by n desc limit 6) c), '[]'::jsonb),
+    'devices', coalesce((select jsonb_agg(jsonb_build_object('label', label, 'count', n) order by n desc)
+                         from (select dev as label, count(*) as n from v group by dev order by n desc limit 6) x), '[]'::jsonb)
+  );
+$$;
+
+grant execute on function public.traffic_summary(int) to authenticated;
