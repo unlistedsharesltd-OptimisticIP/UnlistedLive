@@ -14,20 +14,69 @@ export type ShareListRow = Pick<
 
 type Status = "all" | "enabled" | "disabled";
 
+type SortKey = "name" | "sector" | "drhp" | "price" | "featured" | "updated" | "enabled";
+type Sort = { key: SortKey; dir: "asc" | "desc" };
+
+// Sort value per column; null (e.g. no price) always sorts last.
+const SORT_VALUE: Record<SortKey, (s: ShareListRow) => string | number | null> = {
+  name: (s) => s.name,
+  sector: (s) => s.sector || null,
+  drhp: (s) => drhpLabel(s.drhp_status),
+  price: (s) => (s.indicative_price && s.indicative_price > 0 ? s.indicative_price : null),
+  featured: (s) => (s.featured ? 1 : 0),
+  updated: (s) => Date.parse(s.updated_at),
+  enabled: (s) => (s.enabled ? 1 : 0),
+};
+const TEXT_KEYS: SortKey[] = ["name", "sector", "drhp"];
+
+function compare(a: ShareListRow, b: ShareListRow, { key, dir }: Sort) {
+  const va = SORT_VALUE[key](a);
+  const vb = SORT_VALUE[key](b);
+  if (va === null || vb === null) return va === vb ? 0 : va === null ? 1 : -1;
+  const d = typeof va === "string" ? va.localeCompare(String(vb), "en", { numeric: true, sensitivity: "base" }) : va - (vb as number);
+  return dir === "asc" ? d : -d;
+}
+
+/** Column heading with ▲▼ arrows: A–Z / Z–A for text, low → high / high → low for numbers. */
+function SortTh({ label, k, sort, onSort, right }: { label: string; k: SortKey; sort: Sort | null; onSort: (k: SortKey) => void; right?: boolean }) {
+  const active = sort?.key === k;
+  const text = TEXT_KEYS.includes(k);
+  const next = active && sort.dir === "asc" ? (text ? "Z to A" : "high to low") : text ? "A to Z" : "low to high";
+  return (
+    <th className={`p-3 font-medium ${right ? "text-right" : ""}`} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
+      <button
+        type="button"
+        onClick={() => onSort(k)}
+        title={`Sort ${next}`}
+        className={`inline-flex items-center gap-1.5 hover:text-foreground ${active ? "text-foreground" : ""}`}
+      >
+        {label}
+        <span className="flex flex-col text-[9px] leading-[9px]" aria-hidden>
+          <span className={active && sort.dir === "asc" ? "text-brand" : "opacity-35"}>▲</span>
+          <span className={active && sort.dir === "desc" ? "text-brand" : "opacity-35"}>▼</span>
+        </span>
+      </button>
+    </th>
+  );
+}
+
 export function SharesTable({ shares }: { shares: ShareListRow[] }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<Status>("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState<string | null>(null);
+  const [sort, setSort] = useState<Sort | null>(null);
   const [pending, start] = useTransition();
 
   const q = query.trim().toLowerCase();
-  const shown = shares.filter(
+  const filtered = shares.filter(
     (s) =>
       (status === "all" || (status === "enabled") === s.enabled) &&
       (!q || s.name.toLowerCase().includes(q) || s.sector.toLowerCase().includes(q)),
   );
+  const shown = sort ? [...filtered].sort((a, b) => compare(a, b, sort)) : filtered;
+  const onSort = (key: SortKey) => setSort((cur) => ({ key, dir: cur?.key === key && cur.dir === "asc" ? "desc" : "asc" }));
   const enabledCount = shares.filter((s) => s.enabled).length;
   const allShownSelected = shown.length > 0 && shown.every((s) => selected.has(s.id));
 
@@ -101,13 +150,13 @@ export function SharesTable({ shares }: { shares: ShareListRow[] }) {
                   className="h-4 w-4"
                 />
               </th>
-              <th className="p-3 font-medium">Name</th>
-              <th className="p-3 font-medium">Sector</th>
-              <th className="p-3 font-medium">DRHP</th>
-              <th className="p-3 text-right font-medium">Price</th>
-              <th className="p-3 font-medium">Featured</th>
-              <th className="p-3 font-medium">Updated</th>
-              <th className="p-3 font-medium">On website</th>
+              <SortTh label="Name" k="name" sort={sort} onSort={onSort} />
+              <SortTh label="Sector" k="sector" sort={sort} onSort={onSort} />
+              <SortTh label="DRHP" k="drhp" sort={sort} onSort={onSort} />
+              <SortTh label="Price" k="price" sort={sort} onSort={onSort} right />
+              <SortTh label="Featured" k="featured" sort={sort} onSort={onSort} />
+              <SortTh label="Updated" k="updated" sort={sort} onSort={onSort} />
+              <SortTh label="On website" k="enabled" sort={sort} onSort={onSort} />
             </tr>
           </thead>
           <tbody>

@@ -18,6 +18,8 @@ type Props = {
   showQuantity?: boolean;
   /** Show a Buy / Sell choice; also listens for the lot calculator's Buy/Sell buttons. */
   showSide?: boolean;
+  /** Buy/Sell and quantity to start with (when the form opens from the lot calculator). */
+  initial?: EnquireDetail;
 };
 
 export function LeadForm({
@@ -29,9 +31,10 @@ export function LeadForm({
   showCompanyAndQuantity = false,
   showQuantity = false,
   showSide = false,
+  initial,
 }: Props) {
-  const [side, setSide] = useState<EnquireDetail["side"]>("buy");
-  const [quantity, setQuantity] = useState("");
+  const [side, setSide] = useState<EnquireDetail["side"]>(initial?.side ?? "buy");
+  const [quantity, setQuantity] = useState(initial ? String(initial.quantity) : "");
   const nameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {

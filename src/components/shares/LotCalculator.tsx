@@ -6,14 +6,23 @@ import { formatINR } from "@/lib/format";
 export const ENQUIRE_EVENT = "oip:enquire";
 export type EnquireDetail = { side: "buy" | "sell"; quantity: number };
 
-/** Lot size × lots = total. Buy/Sell pre-fill the enquiry form (no online payment). */
-export function LotCalculator({ price, lotSize }: { price: number | null; lotSize: number | null }) {
+/** Lot size × lots = total. Buy/Sell open and pre-fill the enquiry form (no online payment). */
+export function LotCalculator({
+  price,
+  lotSize,
+  onEnquire,
+}: {
+  price: number | null;
+  lotSize: number | null;
+  onEnquire: (detail: EnquireDetail) => void;
+}) {
   const [lots, setLots] = useState(1);
   const shares = lots * (lotSize ?? 1);
 
   const enquire = (side: EnquireDetail["side"]) => {
-    window.dispatchEvent(new CustomEvent<EnquireDetail>(ENQUIRE_EVENT, { detail: { side, quantity: shares } }));
-    document.getElementById("enquire")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const detail = { side, quantity: shares };
+    onEnquire(detail);
+    window.dispatchEvent(new CustomEvent<EnquireDetail>(ENQUIRE_EVENT, { detail }));
   };
 
   const buttons = (

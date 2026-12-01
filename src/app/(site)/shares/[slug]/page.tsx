@@ -11,8 +11,7 @@ import { CompanyLogo, ShareCard } from "@/components/shares/ShareBits";
 import { PriceChart } from "@/components/shares/PriceChart";
 import { FinancialStatements } from "@/components/shares/FinancialStatements";
 import { ShareholdingSection } from "@/components/shares/ShareholdingSection";
-import { LotCalculator } from "@/components/shares/LotCalculator";
-import { LeadForm } from "@/components/forms/LeadForm";
+import { EnquiryPanel } from "@/components/shares/EnquiryPanel";
 import type { Share } from "@/lib/types";
 
 /** Pre-builds enabled shares so their pages are served from the CDN cache. Shares
@@ -95,7 +94,7 @@ function Overview({ text }: { text: string }) {
 function BuyPanel({ share }: { share: Share }) {
   return (
     <>
-      <LotCalculator price={share.indicative_price} lotSize={share.lot_size} />
+      <EnquiryPanel share={{ id: share.id, name: share.name, price: share.indicative_price, lotSize: share.lot_size }} />
       {siteConfig.whatsapp.number && (
         <a
           href={`https://wa.me/${siteConfig.whatsapp.number}?text=${encodeURIComponent(`Hi, I'm interested in ${share.name} unlisted shares.`)}`}
@@ -291,7 +290,7 @@ async function ShareDetail({ slug }: { slug: string }) {
           </Section>
 
           {/* 4. Financial performance */}
-          <Section id="financials" eyebrow="Figures in ₹ Cr" title="Financials">
+          <Section id="financials" eyebrow="Financial performance" title="Financial statements">
             {share.financials.length > 0 && !hasStatements(share) && (
               <dl className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {share.financials.map((f) => (
@@ -442,17 +441,6 @@ async function ShareDetail({ slug }: { slug: string }) {
                 </li>
               ))}
             </ul>
-            <div id="enquire" className="mt-6 scroll-mt-28">
-              <LeadForm
-                enquiryType="share_enquiry"
-                title={`Enquire about ${share.name}`}
-                submitLabel="Send enquiry"
-                shareId={share.id}
-                companyName={share.name}
-                showQuantity
-                showSide
-              />
-            </div>
           </Section>
 
           {/* 10. News & insights */}
@@ -555,7 +543,8 @@ async function ShareDetail({ slug }: { slug: string }) {
         </div>
 
         <aside className="hidden lg:block">
-          <div className="sticky top-24">
+          {/* Scrolls on its own once the enquiry form opens, so the whole form stays reachable. */}
+          <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto rounded-2xl [scrollbar-width:thin]">
             <BuyPanel share={share} />
           </div>
         </aside>

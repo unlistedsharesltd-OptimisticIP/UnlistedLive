@@ -14,18 +14,6 @@ export const siteConfig = {
     highlight: "Simplified.",
   },
 
-  // Points on the home-page 3D globe (first entry is the hub all arcs start from).
-  globeMarkers: [
-    { name: "Mumbai", lat: 19.08, lon: 72.88, label: true },
-    { name: "Delhi NCR", lat: 28.61, lon: 77.21, label: true },
-    { name: "Bengaluru", lat: 12.97, lon: 77.59, label: true },
-    { name: "Kolkata", lat: 22.57, lon: 88.36, label: true },
-    { name: "Hyderabad", lat: 17.39, lon: 78.49 },
-    { name: "Chennai", lat: 13.08, lon: 80.27 },
-    { name: "Pune", lat: 18.52, lon: 73.86 },
-    { name: "Ahmedabad", lat: 23.02, lon: 72.57 },
-  ],
-
   complianceNotice:
     "Indicative prices only. Optimistic IP is not a stock exchange, and unlisted/pre-IPO shares carry liquidity and market risks.",
 

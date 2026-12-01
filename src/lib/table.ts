@@ -44,3 +44,12 @@ export function pctChange(prev: number | null, latest: number | null): number | 
   if (prev === null || latest === null || prev === 0) return null;
   return ((latest - prev) / Math.abs(prev)) * 100;
 }
+
+const COPIED_BADGE = /\s*[▲▼]\s*[\d.,]*%?\s*$/;
+
+/** Tidies a pasted table for display: strips copied "▼21%" change badges and drops empty columns. */
+export function cleanTable(t: DataTable): DataTable {
+  const rows = t.rows.map((r) => r.map((c) => (c ?? "").replace(COPIED_BADGE, "")));
+  const keep = t.columns.map((c, i) => i === 0 || !!c.trim() || rows.some((r) => (r[i] ?? "").trim() !== ""));
+  return { columns: t.columns.filter((_, i) => keep[i]), rows: rows.map((r) => r.filter((_, i) => keep[i])) };
+}

@@ -2,12 +2,13 @@ import Link from "@/components/Link";
 import { siteConfig } from "@/config/site";
 import { getShares } from "@/lib/data";
 import { ShareCard } from "@/components/shares/ShareBits";
-import { DotGlobe } from "@/components/three/DotGlobe";
+import { SectorKeys } from "@/components/shares/SectorKeys";
 import { DotWave } from "@/components/three/DotWave";
 import { Reveal } from "@/components/site/Reveal";
 
 export default async function HomePage() {
-  const featured = (await getShares()).filter((s) => s.featured).slice(0, 6);
+  const shares = await getShares();
+  const featured = shares.filter((s) => s.featured).slice(0, 6);
   const { hero } = siteConfig;
 
   return (
@@ -49,17 +50,7 @@ export default async function HomePage() {
             </dl>
           </div>
 
-          <div className="relative mx-auto aspect-square w-full max-w-[340px] sm:max-w-[460px] lg:max-w-[540px]">
-            <DotGlobe
-              markers={siteConfig.globeMarkers}
-              zoom={1.9}
-              className="[mask-image:radial-gradient(circle_closest-side,black_80%,transparent_100%)]"
-              ariaLabel="Interactive globe with country outlines, focused on India and its startup and pre-IPO hubs: Mumbai, Delhi NCR, Bengaluru, Kolkata, Hyderabad, Chennai, Pune and Ahmedabad"
-            />
-            <p className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-xs text-muted">
-              Drag to explore India&apos;s pre-IPO hubs
-            </p>
-          </div>
+          <SectorKeys shares={shares} />
         </div>
 
         {/* Dot-wave band */}
