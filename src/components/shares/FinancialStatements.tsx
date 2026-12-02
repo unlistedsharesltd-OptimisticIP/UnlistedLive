@@ -218,7 +218,7 @@ export function FinancialStatements({ statements }: { statements: Statements }) 
               {valueCols.map((c, i) => (
                 <th
                   key={c + i}
-                  className={`whitespace-nowrap px-3 py-2 text-right font-medium ${i === last - 1 ? "border-l-2 border-brand font-semibold text-brand" : ""}`}
+                  className={`whitespace-nowrap px-3 py-2 text-right font-medium ${i === last - 1 ? "font-semibold text-brand" : ""}`}
                 >
                   {c}
                   {i === last - 1 && <span className="ml-1.5 rounded bg-brand-light px-1 py-0.5 text-[10px] uppercase tracking-wide">Latest</span>}
@@ -248,7 +248,7 @@ export function FinancialStatements({ statements }: { statements: Statements }) 
                     return (
                       <td
                         key={ci}
-                        className={`whitespace-nowrap px-3 py-2.5 text-right tabular-nums ${isLatest ? "border-l-2 border-brand font-semibold" : ""}`}
+                        className={`whitespace-nowrap px-3 py-2.5 text-right tabular-nums ${isLatest ? "font-semibold" : ""}`}
                       >
                         <Amount v={v} change={change} />
                         {change !== undefined && <Change value={change} />}
