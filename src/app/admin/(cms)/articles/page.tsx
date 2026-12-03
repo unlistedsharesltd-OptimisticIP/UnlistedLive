@@ -3,6 +3,8 @@ import { requireAdminPage } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/format";
 import type { Article } from "@/lib/types";
 
+export const instant = false; // admin data is per-request; see lib/supabase/server.ts
+
 export default async function AdminArticlesPage() {
   const supabase = await requireAdminPage();
   const { data, error } = await supabase.from("articles").select("*").order("updated_at", { ascending: false });

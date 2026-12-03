@@ -6,7 +6,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteConfig.url.replace(/\/$/, "");
   const [shares, articles] = await Promise.all([getShares(), getPublishedArticles()]);
 
-  const staticPages = ["", "/shares", "/sell-esop", "/knowledge-centre", "/about", "/contact", "/disclaimer", "/privacy-policy"];
+  const staticPages = ["", "/shares", "/sell-esop", "/channel-partner", "/knowledge-centre", "/about", "/contact", "/disclaimer", "/privacy-policy"];
 
   return [
     ...staticPages.map((p) => ({ url: `${base}${p}`, changeFrequency: "weekly" as const, priority: p === "" ? 1 : 0.7 })),

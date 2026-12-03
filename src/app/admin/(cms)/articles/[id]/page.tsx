@@ -6,6 +6,8 @@ import { ArticleForm } from "@/components/admin/ArticleForm";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
 import type { Article } from "@/lib/types";
 
+export const instant = false; // admin data is per-request; see lib/supabase/server.ts
+
 export default async function EditArticlePage({ params }: PageProps<"/admin/articles/[id]">) {
   const supabase = await requireAdminPage();
   const { id } = await params;

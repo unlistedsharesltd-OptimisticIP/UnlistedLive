@@ -7,6 +7,8 @@ import { ShareForm } from "@/components/admin/ShareForm";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
 import type { Share } from "@/lib/types";
 
+export const instant = false; // admin data is per-request; see lib/supabase/server.ts
+
 export default async function EditSharePage({ params }: PageProps<"/admin/shares/[id]">) {
   const supabase = await requireAdminPage();
   const { id } = await params;

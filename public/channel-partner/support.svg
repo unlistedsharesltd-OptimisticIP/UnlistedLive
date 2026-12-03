@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" role="img" aria-label="A relationship manager supporting a partner">
+  <rect width="480" height="320" rx="24" fill="#e8eefb"/>
+  <rect x="60" y="60" width="200" height="92" rx="18" fill="#fff" stroke="#0b3d91" stroke-width="3"/>
+  <path d="M100 150 L92 182 L130 150z" fill="#fff" stroke="#0b3d91" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="96" y="150" width="40" height="5" fill="#fff"/>
+  <g fill="#0b3d91" fill-opacity=".3">
+    <rect x="84" y="86" width="150" height="12" rx="6"/><rect x="84" y="112" width="110" height="12" rx="6"/>
+  </g>
+  <rect x="220" y="170" width="200" height="92" rx="18" fill="#0b3d91"/>
+  <path d="M380 260 L392 290 L352 260z" fill="#0b3d91"/>
+  <g fill="#fff" fill-opacity=".85">
+    <rect x="244" y="196" width="150" height="12" rx="6"/><rect x="244" y="222" width="96" height="12" rx="6"/>
+  </g>
+  <circle cx="390" cy="96" r="44" fill="#10a37f"/>
+  <path d="M370 96 L384 110 L410 82" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

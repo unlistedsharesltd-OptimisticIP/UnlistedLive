@@ -17,6 +17,8 @@ const columns = [
   ["shareholding", 'JSON, e.g. [{"category":"Promoters","percent":60}]'],
 ];
 
+export const instant = false; // admin data is per-request; see lib/supabase/server.ts
+
 export default async function ImportPage() {
   await requireAdminPage();
   return (

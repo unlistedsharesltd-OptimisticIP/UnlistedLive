@@ -61,6 +61,8 @@ function RankedList({ title, items, empty }: { title: string; items: Ranked; emp
   );
 }
 
+export const instant = false; // admin data is per-request; see lib/supabase/server.ts
+
 export default async function AdminDashboard() {
   const supabase = await requireAdminPage();
   const [[shares, articles, leads, recentLeads], traffic, latest, shareNames, articleNames] = await Promise.all([

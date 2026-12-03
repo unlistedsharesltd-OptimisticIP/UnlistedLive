@@ -19,6 +19,8 @@ function updatedLabel(iso: string | null): { updatedText: string; stale: boolean
   return { updatedText: days === 1 ? "Yesterday" : `${days} days ago`, stale: true };
 }
 
+export const instant = false; // admin data is per-request; see lib/supabase/server.ts
+
 export default async function PricesPage() {
   const supabase = await requireAdminPage();
   const { data: shares, error } = await supabase

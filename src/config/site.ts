@@ -22,6 +22,7 @@ export const siteConfig = {
     { href: "/shares", label: "All Shares" },
     { href: "/sell-esop", label: "Sell ESOP Shares" },
     { href: "/knowledge-centre", label: "Knowledge Centre" },
+    { href: "/channel-partner", label: "Channel Partner" },
     { href: "/about", label: "About" },
     { href: "/contact", label: "Contact" },
   ],

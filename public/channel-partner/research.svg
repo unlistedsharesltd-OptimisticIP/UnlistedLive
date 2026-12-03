@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" role="img" aria-label="Share prices and research on a screen">
+  <rect width="480" height="320" rx="24" fill="#e8eefb"/>
+  <rect x="70" y="46" width="340" height="210" rx="16" fill="#fff" stroke="#0b3d91" stroke-width="3"/>
+  <rect x="70" y="46" width="340" height="34" rx="16" fill="#0b3d91"/>
+  <rect x="70" y="64" width="340" height="16" fill="#0b3d91"/>
+  <circle cx="92" cy="63" r="5" fill="#fff" fill-opacity=".6"/><circle cx="110" cy="63" r="5" fill="#fff" fill-opacity=".6"/>
+  <g fill="#0b3d91" fill-opacity=".25">
+    <rect x="100" y="190" width="30" height="44" rx="4"/><rect x="145" y="168" width="30" height="66" rx="4"/>
+    <rect x="190" y="178" width="30" height="56" rx="4"/><rect x="235" y="146" width="30" height="88" rx="4"/>
+  </g>
+  <path d="M100 160 L150 132 L200 142 L250 108 L290 96" fill="none" stroke="#10a37f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="290" cy="96" r="8" fill="#10a37f"/>
+  <g fill="#0b3d91" fill-opacity=".18">
+    <rect x="310" y="104" width="76" height="12" rx="6"/><rect x="310" y="128" width="60" height="12" rx="6"/>
+    <rect x="310" y="152" width="70" height="12" rx="6"/><rect x="310" y="176" width="50" height="12" rx="6"/>
+  </g>
+  <rect x="200" y="256" width="80" height="22" fill="#0b3d91" fill-opacity=".35"/>
+  <rect x="160" y="276" width="160" height="10" rx="5" fill="#0b3d91" fill-opacity=".35"/>
+</svg>

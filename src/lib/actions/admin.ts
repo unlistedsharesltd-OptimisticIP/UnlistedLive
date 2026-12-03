@@ -79,11 +79,39 @@ export async function setSharesEnabled(ids: string[], enabled: boolean): Promise
   return { ok: true, message: `${n} share${n === 1 ? "" : "s"} ${enabled ? "enabled" : "disabled"}.` };
 }
 
+/** Show or hide shares in the home page's Featured section. */
+export async function setSharesFeatured(ids: string[], featured: boolean): Promise<{ ok: boolean; message: string }> {
+  const supabase = await requireAdmin();
+  if (!Array.isArray(ids) || ids.length === 0 || ids.some((id) => typeof id !== "string")) {
+    return { ok: false, message: "No shares selected." };
+  }
+  const { data, error } = await supabase.from("shares").update({ featured: featured === true }).in("id", ids).select("id");
+  if (error) return { ok: false, message: error.message };
+  updateTag("shares");
+  const n = data?.length ?? 0;
+  return { ok: true, message: `${n} share${n === 1 ? "" : "s"} ${featured ? "featured" : "unfeatured"}.` };
+}
+
 export type PriceUpdateResult = { ok: boolean; message: string; errors: string[]; updated: string[] };
 
-/** Bulk indicative-price update. Each change is logged to price history by the DB trigger. */
-export async function updatePrices(updates: { id: string; price: number }[]): Promise<PriceUpdateResult> {
+/** Today's date in India (YYYY-MM-DD). */
+const todayIST = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+
+/**
+ * Bulk indicative-price update. Each change is logged to price history by the DB trigger.
+ * With a past `date` (YYYY-MM-DD, IST) the prices are recorded as that day's history entry instead,
+ * replacing any entry already on that day. The current price only changes if that day is now the
+ * share's most recent entry.
+ */
+export async function updatePrices(updates: { id: string; price: number }[], date?: string): Promise<PriceUpdateResult> {
   const supabase = await requireAdmin();
+  const today = todayIST();
+  const day = date || today;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day)) || day > today || day < "2000-01-01") {
+    return { ok: false, message: "Pick a valid date that is not in the future.", errors: [], updated: [] };
+  }
+  if (day !== today) return updateHistoricPrices(updates, day);
+
   if (!Array.isArray(updates) || updates.length === 0) {
     return { ok: false, message: "No price changes to save.", errors: [], updated: [] };
   }
@@ -116,6 +144,88 @@ export async function updatePrices(updates: { id: string; price: number }[]): Pr
     ok: errors.length === 0,
     message: updated.length
       ? `Saved ${updated.length} price${updated.length === 1 ? "" : "s"}. The public pages and charts are updated.`
+      : "No prices were saved.",
+    errors,
+    updated,
+  };
+}
+
+async function updateHistoricPrices(updates: { id: string; price: number }[], day: string): Promise<PriceUpdateResult> {
+  const supabase = await requireAdmin();
+  if (!Array.isArray(updates) || updates.length === 0) {
+    return { ok: false, message: "No price changes to save.", errors: [], updated: [] };
+  }
+  if (updates.length > 500) return { ok: false, message: "Too many updates at once.", errors: [], updated: [] };
+
+  const dayStart = new Date(`${day}T00:00:00+05:30`);
+  const nextDay = new Date(dayStart.getTime() + 86_400_000);
+  const recordedAt = new Date(`${day}T12:00:00+05:30`).toISOString(); // midday IST on the chosen day
+  const errors: string[] = [];
+  let currentChanged = 0;
+
+  const results = await Promise.all(
+    updates.map(async (u): Promise<string | undefined> => {
+      if (typeof u.id !== "string" || !Number.isFinite(u.price) || u.price <= 0 || u.price >= 1e9) {
+        errors.push(`Invalid price for one row (${String(u.price)}).`);
+        return;
+      }
+      const price = Math.round(u.price * 100) / 100;
+      const { data: share } = await supabase.from("shares").select("id, name, indicative_price").eq("id", u.id).maybeSingle();
+      if (!share) {
+        errors.push("A share was not found (it may have been deleted).");
+        return;
+      }
+      const fail = (e: { message: string } | null) => {
+        if (e) errors.push(`${share.name}: ${e.message}`);
+        return !!e;
+      };
+
+      // One entry per day: replace whatever was recorded on that day.
+      const del = await supabase
+        .from("share_price_history")
+        .delete()
+        .eq("share_id", u.id)
+        .gte("recorded_at", dayStart.toISOString())
+        .lt("recorded_at", nextDay.toISOString());
+      if (fail(del.error)) return;
+
+      const { count } = await supabase
+        .from("share_price_history")
+        .select("id", { count: "exact", head: true })
+        .eq("share_id", u.id)
+        .gte("recorded_at", nextDay.toISOString());
+      const isLatest = (count ?? 0) === 0;
+
+      if (isLatest && Number(share.indicative_price) !== price) {
+        // Becomes the newest entry, so it is also the current price. The trigger logs it "now";
+        // move that entry back to the chosen day.
+        const upd = await supabase.from("shares").update({ indicative_price: price }).eq("id", u.id);
+        if (fail(upd.error)) return;
+        const { data: logged } = await supabase
+          .from("share_price_history")
+          .select("id")
+          .eq("share_id", u.id)
+          .order("recorded_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (logged && fail((await supabase.from("share_price_history").update({ recorded_at: recordedAt }).eq("id", logged.id)).error)) return;
+        currentChanged++;
+      } else {
+        const ins = await supabase.from("share_price_history").insert({ share_id: u.id, price, recorded_at: recordedAt });
+        if (fail(ins.error)) return;
+      }
+      return u.id;
+    }),
+  );
+  const updated = results.filter((id): id is string => !!id);
+
+  if (updated.length) updateTag("shares");
+  const label = new Date(`${day}T12:00:00+05:30`).toLocaleDateString("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+  return {
+    ok: errors.length === 0,
+    message: updated.length
+      ? `Saved ${updated.length} price${updated.length === 1 ? "" : "s"} for ${label}.` +
+        (currentChanged ? ` ${currentChanged} became the current price because no later price exists.` : " Current prices are unchanged.")
       : "No prices were saved.",
     errors,
     updated,

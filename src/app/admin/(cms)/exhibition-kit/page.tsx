@@ -2,6 +2,8 @@ import { requireAdminPage } from "@/lib/supabase/server";
 import { siteConfig } from "@/config/site";
 import { QrKit } from "@/components/admin/QrKit";
 
+export const instant = false; // admin data is per-request; see lib/supabase/server.ts
+
 export default async function ExhibitionKitPage() {
   await requireAdminPage();
   return (

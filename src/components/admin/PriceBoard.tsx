@@ -6,7 +6,7 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import { updatePrices, type PriceUpdateResult } from "@/lib/actions/admin";
 import { formatINR, priceLabel } from "@/lib/format";
 import { num } from "@/lib/table";
-import { parsePaste } from "@/lib/price-paste";
+import { parsePaste, type DatedEntry } from "@/lib/price-paste";
 
 export type PriceRow = {
   id: string;
@@ -25,6 +25,7 @@ export type PriceRow = {
 };
 
 const BIG_MOVE = 20; // % change that gets a "double-check" warning
+const todayIST = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 export function PriceBoard({ rows }: { rows: PriceRow[] }) {
   const router = useRouter();
@@ -33,16 +34,20 @@ export function PriceBoard({ rows }: { rows: PriceRow[] }) {
   const [onlyStale, setOnlyStale] = useState(false);
   const [paste, setPaste] = useState("");
   const [pasteNote, setPasteNote] = useState<string | null>(null);
+  const [dated, setDated] = useState<DatedEntry[]>([]);
   const [result, setResult] = useState<PriceUpdateResult | null>(null);
   const [pending, start] = useTransition();
+  const today = todayIST();
+  const [date, setDate] = useState(today);
+  const historic = date !== today;
   const inputs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const changes = useMemo(
     () =>
       rows
         .map((r) => ({ row: r, next: num(values[r.id] ?? "") }))
-        .filter((c): c is { row: PriceRow; next: number } => c.next !== null && c.next > 0 && c.next !== c.row.price),
-    [rows, values],
+        .filter((c): c is { row: PriceRow; next: number } => c.next !== null && c.next > 0 && (historic || c.next !== c.row.price)),
+    [rows, values, historic],
   );
   const invalid = rows.filter((r) => (values[r.id] ?? "").trim() !== "" && (num(values[r.id]) ?? 0) <= 0);
   const staleCount = rows.filter((r) => r.stale).length;
@@ -62,15 +67,48 @@ export function PriceBoard({ rows }: { rows: PriceRow[] }) {
     }
   };
 
+  const list = (lines: string[]) => `${lines.slice(0, 5).join(" · ")}${lines.length > 5 ? " …" : ""}`;
   const applyPaste = () => {
-    const { values: v, unmatched } = parsePaste(paste, rows);
+    const { values: v, dated: d, unmatched, badDates } = parsePaste(paste, rows, today);
     setValues((cur) => ({ ...cur, ...v }));
+    setDated(d);
     const n = Object.keys(v).length;
-    setPasteNote(
-      `Filled ${n} price${n === 1 ? "" : "s"}.` + (unmatched.length ? ` Not matched: ${unmatched.slice(0, 5).join(" · ")}${unmatched.length > 5 ? " …" : ""}` : ""),
-    );
-    if (n) setPaste("");
+    const notes = [
+      n ? `Filled ${n} price${n === 1 ? "" : "s"} in the table.` : "",
+      d.length ? `${d.length} dated price${d.length === 1 ? "" : "s"} ready below.` : "",
+      !n && !d.length ? "No prices found." : "",
+      unmatched.length ? `Not matched: ${list(unmatched)}` : "",
+      badDates.length ? `Invalid or future date: ${list(badDates)}` : "",
+    ];
+    setPasteNote(notes.filter(Boolean).join(" "));
+    if (n || d.length) setPaste("");
   };
+
+  /** Saves dated rows one date at a time, oldest first, so the newest date ends up as the current price. */
+  const saveDated = () =>
+    start(async () => {
+      const byDate = new Map<string, DatedEntry[]>();
+      for (const e of dated) byDate.set(e.date, [...(byDate.get(e.date) ?? []), e]);
+      let saved = 0;
+      const errors: string[] = [];
+      for (const [day, entries] of [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+        const res = await updatePrices(entries.map((e) => ({ id: e.id, price: e.price })), day);
+        saved += res.updated.length;
+        errors.push(...res.errors);
+        if (!res.ok && !res.updated.length && !res.errors.length) errors.push(`${day}: ${res.message}`);
+      }
+      setResult({
+        ok: errors.length === 0,
+        message: `Saved ${saved} dated price${saved === 1 ? "" : "s"} across ${byDate.size} date${byDate.size === 1 ? "" : "s"}. The price charts are updated.`,
+        errors,
+        updated: [],
+      });
+      if (saved) {
+        setDated([]);
+        setPasteNote(null);
+        router.refresh();
+      }
+    });
 
   const save = () => {
     const big = changes.filter((c) => c.row.price > 0 && Math.abs(((c.next - c.row.price) / c.row.price) * 100) >= BIG_MOVE);
@@ -78,7 +116,7 @@ export function PriceBoard({ rows }: { rows: PriceRow[] }) {
       return;
     }
     start(async () => {
-      const res = await updatePrices(changes.map((c) => ({ id: c.row.id, price: c.next })));
+      const res = await updatePrices(changes.map((c) => ({ id: c.row.id, price: c.next })), date);
       setResult(res);
       if (res.updated.length) {
         setValues((cur) => Object.fromEntries(Object.entries(cur).filter(([id]) => !res.updated.includes(id))));
@@ -89,6 +127,32 @@ export function PriceBoard({ rows }: { rows: PriceRow[] }) {
 
   return (
     <div className="pb-24">
+      <div className="card mb-4 flex flex-wrap items-center gap-3 p-4">
+        <label htmlFor="price-date" className="text-sm font-semibold">Price date</label>
+        <input
+          id="price-date"
+          type="date"
+          value={date}
+          max={today}
+          onChange={(e) => setDate(e.target.value || today)}
+          className="input w-auto"
+        />
+        {historic ? (
+          <>
+            <button type="button" onClick={() => setDate(today)} className="text-sm font-semibold text-brand">
+              Back to today
+            </button>
+            <p className="w-full text-sm text-warning-fg">
+              Saving historic prices for {new Date(`${date}T12:00:00+05:30`).toLocaleDateString("en-IN", { dateStyle: "medium" })}.
+              They are added to the price chart and replace any price already saved on that day. The current price
+              only changes if no later price exists.
+            </p>
+          </>
+        ) : (
+          <span className="text-sm text-muted">Today. Pick an earlier date to add historic prices to the chart.</span>
+        )}
+      </div>
+
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <input
           type="search"
@@ -107,13 +171,16 @@ export function PriceBoard({ rows }: { rows: PriceRow[] }) {
       <details className="card mb-4 p-4">
         <summary className="cursor-pointer text-sm font-semibold">Paste prices from a spreadsheet</summary>
         <p className="mt-2 text-xs text-muted">
-          Two columns: share name, ISIN or URL slug, then the new price. Copy them from Excel/Sheets and paste below.
+          Columns: share name, ISIN or URL slug, then the price, then an optional <strong>date</strong>. Copy them
+          from Excel/Sheets and paste below. Rows without a date fill the table for the Price date above. Rows with a
+          date are saved for that day, and one share can have many dates (e.g. a price history). Dates like
+          2026-11-15, 15/11/2026 or 15 Nov 2026 work; the day comes before the month.
         </p>
         <textarea
           value={paste}
           onChange={(e) => setPaste(e.target.value)}
           rows={4}
-          placeholder={"Sample Fintech Ltd\t860\nINE000S02019\t365.5"}
+          placeholder={"Sample Fintech Ltd\t860\nINE000S02019\t365.5\nSample Fintech Ltd\t845\t15/11/2026"}
           className="input mt-2 font-mono text-xs"
         />
         <div className="mt-2 flex flex-wrap items-center gap-3">
@@ -122,6 +189,49 @@ export function PriceBoard({ rows }: { rows: PriceRow[] }) {
           </button>
           {pasteNote && <p className="text-sm text-muted">{pasteNote}</p>}
         </div>
+
+        {dated.length > 0 && (
+          <div className="mt-4 rounded-xl border border-border p-3">
+            <p className="text-sm font-semibold">
+              {dated.length} dated price{dated.length === 1 ? "" : "s"} to save
+            </p>
+            <p className="text-xs text-muted">
+              Each replaces any price already saved for that share on that day. A share&apos;s current price changes only
+              if its date is the newest one saved.
+            </p>
+            <div className="mt-2 max-h-64 overflow-y-auto">
+              <table className="w-full text-sm">
+                <thead className="text-left text-muted">
+                  <tr>
+                    <th className="py-1 font-medium">Share</th>
+                    <th className="py-1 font-medium">Date</th>
+                    <th className="py-1 text-right font-medium">Price</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dated.map((e) => (
+                    <tr key={`${e.id}|${e.date}`} className="border-t border-border">
+                      <td className="py-1">{e.name}</td>
+                      <td className="py-1 tabular-nums">
+                        {new Date(`${e.date}T12:00:00+05:30`).toLocaleDateString("en-IN", { dateStyle: "medium" })}
+                        {e.date === today && <span className="ml-1 text-xs text-muted">(today)</span>}
+                      </td>
+                      <td className="py-1 text-right tabular-nums">{formatINR(e.price)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="mt-3 flex gap-2">
+              <button type="button" onClick={saveDated} disabled={pending} className="btn-primary">
+                {pending ? "Saving…" : `Save ${dated.length} dated price${dated.length === 1 ? "" : "s"}`}
+              </button>
+              <button type="button" onClick={() => setDated([])} disabled={pending} className="btn-outline">
+                Discard
+              </button>
+            </div>
+          </div>
+        )}
       </details>
 
       <div className="card overflow-x-auto">
@@ -140,7 +250,7 @@ export function PriceBoard({ rows }: { rows: PriceRow[] }) {
               const raw = values[r.id] ?? "";
               const next = num(raw);
               const pct = next !== null && next > 0 && r.price > 0 ? ((next - r.price) / r.price) * 100 : null;
-              const changed = next !== null && next > 0 && next !== r.price;
+              const changed = next !== null && next > 0 && (historic || next !== r.price);
               const big = pct !== null && Math.abs(pct) >= BIG_MOVE;
               const bad = raw.trim() !== "" && (next === null || next <= 0);
               return (
@@ -240,7 +350,7 @@ export function PriceBoard({ rows }: { rows: PriceRow[] }) {
               Clear
             </button>
             <button type="button" onClick={save} disabled={pending || changes.length === 0} className="btn-primary px-6">
-              {pending ? "Saving…" : `Save all${changes.length ? ` (${changes.length})` : ""}`}
+              {pending ? "Saving…" : `${historic ? "Save historic" : "Save all"}${changes.length ? ` (${changes.length})` : ""}`}
             </button>
           </div>
         </div>

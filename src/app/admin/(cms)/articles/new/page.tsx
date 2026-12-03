@@ -2,6 +2,8 @@ import Link from "next/link";
 import { requireAdminPage } from "@/lib/supabase/server";
 import { ArticleForm } from "@/components/admin/ArticleForm";
 
+export const instant = false; // admin data is per-request; see lib/supabase/server.ts
+
 export default async function NewArticlePage() {
   await requireAdminPage();
   return (

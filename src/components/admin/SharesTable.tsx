@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { setSharesEnabled } from "@/lib/actions/admin";
+import { setSharesEnabled, setSharesFeatured } from "@/lib/actions/admin";
 import { drhpLabel, formatDate, priceLabel } from "@/lib/format";
 import type { Share } from "@/lib/types";
 
@@ -60,6 +60,35 @@ function SortTh({ label, k, sort, onSort, right }: { label: string; k: SortKey; 
   );
 }
 
+/** On/off switch used for the On website and Featured columns. */
+function Switch({ on, onLabel, offLabel, label, disabled, onToggle }: {
+  on: boolean;
+  onLabel: string;
+  offLabel: string;
+  label: string;
+  disabled: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onToggle}
+      className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full px-1 py-1 pr-3 text-xs font-semibold transition-colors disabled:opacity-50 ${
+        on ? "bg-accent/15 text-accent-dark" : "bg-slate-100 text-muted"
+      }`}
+    >
+      <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? "bg-accent" : "bg-slate-300"}`}>
+        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${on ? "left-[1.125rem]" : "left-0.5"}`} />
+      </span>
+      {on ? onLabel : offLabel}
+    </button>
+  );
+}
+
 export function SharesTable({ shares }: { shares: ShareListRow[] }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -88,6 +117,13 @@ export function SharesTable({ shares }: { shares: ShareListRow[] }) {
         setSelected(new Set());
         router.refresh();
       }
+    });
+
+  const feature = (id: string, featured: boolean) =>
+    start(async () => {
+      const res = await setSharesFeatured([id], featured);
+      setMessage(res.message);
+      if (res.ok) router.refresh();
     });
 
   const toggleSelect = (id: string) =>
@@ -129,7 +165,7 @@ export function SharesTable({ shares }: { shares: ShareListRow[] }) {
       </div>
 
       <div className="card overflow-x-auto">
-        <table className="w-full min-w-[760px] text-left text-sm">
+        <table className="w-full min-w-[860px] text-left text-sm">
           <thead className="border-b border-border text-muted">
             <tr>
               <th className="w-10 p-3">
@@ -177,27 +213,26 @@ export function SharesTable({ shares }: { shares: ShareListRow[] }) {
                 <td className="p-3">{s.sector || "—"}</td>
                 <td className="p-3">{drhpLabel(s.drhp_status)}</td>
                 <td className="p-3 text-right">{priceLabel(s.indicative_price)}</td>
-                <td className="p-3">{s.featured ? "Yes" : "—"}</td>
+                <td className="p-3">
+                  <Switch
+                    on={s.featured}
+                    onLabel="Featured"
+                    offLabel="Off"
+                    label={`${s.featured ? "Remove" : "Feature"} ${s.name} ${s.featured ? "from" : "on"} the home page`}
+                    disabled={pending}
+                    onToggle={() => feature(s.id, !s.featured)}
+                  />
+                </td>
                 <td className="p-3 text-muted">{formatDate(s.updated_at)}</td>
                 <td className="p-3">
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={s.enabled}
-                    aria-label={`${s.enabled ? "Disable" : "Enable"} ${s.name}`}
+                  <Switch
+                    on={s.enabled}
+                    onLabel="Enabled"
+                    offLabel="Disabled"
+                    label={`${s.enabled ? "Disable" : "Enable"} ${s.name}`}
                     disabled={pending}
-                    onClick={() => apply([s.id], !s.enabled)}
-                    className={`inline-flex items-center gap-2 rounded-full px-1 py-1 pr-3 text-xs font-semibold transition-colors disabled:opacity-50 ${
-                      s.enabled ? "bg-accent/15 text-accent-dark" : "bg-slate-100 text-muted"
-                    }`}
-                  >
-                    <span className={`relative h-5 w-9 rounded-full transition-colors ${s.enabled ? "bg-accent" : "bg-slate-300"}`}>
-                      <span
-                        className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${s.enabled ? "left-[1.125rem]" : "left-0.5"}`}
-                      />
-                    </span>
-                    {s.enabled ? "Enabled" : "Disabled"}
-                  </button>
+                    onToggle={() => apply([s.id], !s.enabled)}
+                  />
                 </td>
               </tr>
             ))}

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { requireAdminPage } from "@/lib/supabase/server";
 import { ShareForm } from "@/components/admin/ShareForm";
 
+export const instant = false; // admin data is per-request; see lib/supabase/server.ts
+
 export default async function NewSharePage() {
   await requireAdminPage();
   return (

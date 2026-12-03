@@ -2,6 +2,8 @@ import Link from "next/link";
 import { requireAdminPage } from "@/lib/supabase/server";
 import { SharesTable, type ShareListRow } from "@/components/admin/SharesTable";
 
+export const instant = false; // admin data is per-request; see lib/supabase/server.ts
+
 export default async function AdminSharesPage() {
   const supabase = await requireAdminPage();
   const { data, error } = await supabase

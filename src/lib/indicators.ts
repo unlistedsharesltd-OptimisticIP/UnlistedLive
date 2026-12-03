@@ -37,13 +37,15 @@ export function priceStats(history: PricePoint[], current: number): PriceStats {
 
 export type Indicator = { label: string; value: string; hint?: string };
 
+/** Shown when a figure is missing or cannot be calculated. */
+const NA = "N/A";
 const n = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const inr = (v: number | null, digits = 2) =>
-  v === null ? "—" : `₹${v.toLocaleString("en-IN", { maximumFractionDigits: digits })}`;
-const times = (v: number | null) => (v === null ? "—" : `${v.toFixed(1)}x`);
-const pct = (v: number | null) => (v === null ? "—" : `${v.toFixed(1)}%`);
+  v === null ? NA : `₹${v.toLocaleString("en-IN", { maximumFractionDigits: digits })}`;
+const times = (v: number | null) => (v === null ? NA : `${v.toFixed(1)}x`);
+const pct = (v: number | null) => (v === null ? NA : `${v.toFixed(1)}%`);
 const crore = (v: number | null) =>
-  v === null ? "—" : `₹${v.toLocaleString("en-IN", { maximumFractionDigits: v >= 100 ? 0 : 1 })} Cr`;
+  v === null ? NA : `₹${v.toLocaleString("en-IN", { maximumFractionDigits: v >= 100 ? 0 : 1 })} Cr`;
 
 /** Key indicators panel. Ratios are computed from the indicative price where inputs exist. */
 export function keyIndicators(price: number, m: ShareMetrics, stats: PriceStats): Indicator[] {
@@ -69,8 +71,8 @@ export function keyIndicators(price: number, m: ShareMetrics, stats: PriceStats)
     { label: "Price / Sales", value: times(marketCapCr && revenue ? marketCapCr / revenue : null) },
     { label: "Price / Book", value: times(price && bv && bv > 0 ? price / bv : null) },
     { label: "Market cap", value: crore(marketCapCr) },
-    { label: "Outstanding shares", value: shares === null ? "—" : shares.toLocaleString("en-IN") },
-    { label: "Debt / Equity", value: n(m.debt_equity) === null ? "—" : n(m.debt_equity)!.toFixed(2) },
+    { label: "Outstanding shares", value: shares === null ? NA : shares.toLocaleString("en-IN") },
+    { label: "Debt / Equity", value: n(m.debt_equity) === null ? NA : n(m.debt_equity)!.toFixed(2) },
     { label: "RoE", value: pct(n(m.roe)) },
     { label: "RoA", value: pct(n(m.roa)) },
     { label: "EPS (TTM)", value: inr(eps) },

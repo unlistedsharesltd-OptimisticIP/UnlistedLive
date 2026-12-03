@@ -10,6 +10,8 @@ const TYPE_LABEL: Record<EnquiryType, string> = {
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
+export const instant = false; // admin data is per-request; see lib/supabase/server.ts
+
 export default async function LeadsPage() {
   const supabase = await requireAdminPage();
   const { data, error } = await supabase.from("leads").select("*").order("created_at", { ascending: false }).limit(1000);
