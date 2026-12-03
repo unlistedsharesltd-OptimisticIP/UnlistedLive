@@ -54,6 +54,10 @@ export function LotCalculator({
     <div className="card p-5">
       <dl className="space-y-2 text-sm">
         <div className="flex justify-between">
+          <dt className="text-muted">Indicative price / share</dt>
+          <dd className="font-semibold">{formatINR(price)}</dd>
+        </div>
+        <div className="flex justify-between">
           <dt className="text-muted">Lot size</dt>
           <dd className="font-semibold">{lotSize.toLocaleString("en-IN")} shares</dd>
         </div>
