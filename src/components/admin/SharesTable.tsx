@@ -119,11 +119,14 @@ export function SharesTable({ shares }: { shares: ShareListRow[] }) {
       }
     });
 
-  const feature = (id: string, featured: boolean) =>
+  const feature = (ids: string[], featured: boolean, clearSelection = false) =>
     start(async () => {
-      const res = await setSharesFeatured([id], featured);
+      const res = await setSharesFeatured(ids, featured);
       setMessage(res.message);
-      if (res.ok) router.refresh();
+      if (res.ok) {
+        if (clearSelection) setSelected(new Set());
+        router.refresh();
+      }
     });
 
   const toggleSelect = (id: string) =>
@@ -158,6 +161,12 @@ export function SharesTable({ shares }: { shares: ShareListRow[] }) {
             </button>
             <button type="button" disabled={pending} onClick={() => apply([...selected], false)} className="btn-outline px-4 py-2 text-sm">
               Disable selected
+            </button>
+            <button type="button" disabled={pending} onClick={() => feature([...selected], true, true)} className="btn-primary px-4 py-2 text-sm">
+              Feature selected
+            </button>
+            <button type="button" disabled={pending} onClick={() => feature([...selected], false, true)} className="btn-outline px-4 py-2 text-sm">
+              Unfeature selected
             </button>
           </div>
         )}
@@ -220,7 +229,7 @@ export function SharesTable({ shares }: { shares: ShareListRow[] }) {
                     offLabel="Off"
                     label={`${s.featured ? "Remove" : "Feature"} ${s.name} ${s.featured ? "from" : "on"} the home page`}
                     disabled={pending}
-                    onToggle={() => feature(s.id, !s.featured)}
+                    onToggle={() => feature([s.id], !s.featured)}
                   />
                 </td>
                 <td className="p-3 text-muted">{formatDate(s.updated_at)}</td>
