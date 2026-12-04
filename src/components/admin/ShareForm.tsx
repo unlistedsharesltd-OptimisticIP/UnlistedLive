@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { saveShare, type ActionState } from "@/lib/actions/admin";
 import { DRHP_STATUSES } from "@/config/site";
 import { tableToText } from "@/lib/table";
+import { FileUpload } from "./FileUpload";
 import type { FinancialItem, Pair, Share, ShareAbout, ShareMetrics, StatementKind } from "@/lib/types";
 
 type Row = { a: string; b: string };
@@ -15,6 +16,7 @@ function RowsEditor({
   aLabel,
   bLabel,
   multiline = false,
+  upload,
 }: {
   title: string;
   rows: Row[];
@@ -22,6 +24,8 @@ function RowsEditor({
   aLabel: string;
   bLabel: string;
   multiline?: boolean;
+  /** Adds an Upload button to each row that fills the second field with the uploaded file's URL. */
+  upload?: { accept: string; folder: string };
 }) {
   const update = (i: number, key: keyof Row, v: string) => setRows(rows.map((r, j) => (j === i ? { ...r, [key]: v } : r)));
   return (
@@ -38,6 +42,7 @@ function RowsEditor({
             <>
               <input aria-label={aLabel} placeholder={aLabel} value={r.a} onChange={(e) => update(i, "a", e.target.value)} className="input" />
               <input aria-label={bLabel} placeholder={bLabel} value={r.b} onChange={(e) => update(i, "b", e.target.value)} className="input" />
+              {upload && <FileUpload accept={upload.accept} folder={upload.folder} onUploaded={(url) => update(i, "b", url)} />}
             </>
           )}
           <button type="button" aria-label="Remove row" onClick={() => setRows(rows.filter((_, j) => j !== i))} className="btn-outline px-3">
@@ -102,6 +107,7 @@ export function ShareForm({ share }: { share?: Share }) {
   const [announcements, setAnnouncements] = useState<Row[]>(toRows(share?.announcements));
   const [reports, setReports] = useState<Row[]>(toRows(share?.annual_reports));
   const [faqs, setFaqs] = useState<Row[]>(toRows(share?.faqs));
+  const [logoUrl, setLogoUrl] = useState(share?.logo_url ?? "");
 
   const financialsJson = JSON.stringify(
     financials.filter((r) => r.a.trim()).map<FinancialItem>((r) => ({ label: r.a.trim(), value: r.b.trim() })),
@@ -164,7 +170,15 @@ export function ShareForm({ share }: { share?: Share }) {
         </div>
         <div>
           <label className="label" htmlFor="logo_url">Logo URL</label>
-          <input id="logo_url" name="logo_url" type="url" defaultValue={share?.logo_url ?? ""} className="input" />
+          <div className="flex items-start gap-2">
+            {logoUrl && (
+              // eslint-disable-next-line @next/next/no-img-element -- preview of an arbitrary logo URL
+              <img src={logoUrl} alt="" className="h-10 w-10 shrink-0 rounded-lg border border-border bg-white object-contain" />
+            )}
+            <input id="logo_url" name="logo_url" type="url" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} className="input" />
+            <FileUpload accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif" folder="logos" onUploaded={setLogoUrl} />
+          </div>
+          <p className="mt-1 text-xs text-muted">Paste a link or upload a picture (PNG, JPG, WebP or SVG). Square images look best.</p>
         </div>
       </div>
 
@@ -267,7 +281,14 @@ export function ShareForm({ share }: { share?: Share }) {
           <label className="label" htmlFor="about_management">Management &amp; board</label>
           <textarea id="about_management" name="about_management" rows={3} defaultValue={about.management ?? ""} className="input" />
         </div>
-        <RowsEditor title="Annual reports" rows={reports} setRows={setReports} aLabel="Year (e.g. FY25)" bLabel="PDF link (https://...)" />
+        <RowsEditor
+          title="Annual reports"
+          rows={reports}
+          setRows={setReports}
+          aLabel="Year (e.g. FY25)"
+          bLabel="Link (https://...) or upload a PDF / Excel file"
+          upload={{ accept: ".pdf,.xls,.xlsx,.csv,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv", folder: "reports" }}
+        />
       </Group>
 
       <Group title="Chart events, news & FAQs">

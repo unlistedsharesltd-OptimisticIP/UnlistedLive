@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default async function KnowledgeCentrePage() {
   const articles = await getPublishedArticles();
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
+    <div className="mx-auto max-w-page px-4 py-10">
       <h1 className="text-3xl font-bold">Knowledge Centre</h1>
       <p className="mb-8 mt-2 text-muted">Learn how the unlisted share market works.</p>
       {articles.length > 0 ? (

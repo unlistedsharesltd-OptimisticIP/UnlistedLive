@@ -39,7 +39,7 @@ const steps = [
 
 export default function ChannelPartnerPage() {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
+    <div className="mx-auto max-w-page px-4 py-10">
       <div className="grid items-center gap-8 lg:grid-cols-2">
         <div>
           <p className="eyebrow">Channel partners</p>

@@ -33,6 +33,8 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-display: var(--font-jakarta);
+  /* Site content width (max-w-page): fills most of a wide screen. */
+  --container-page: 98rem;
 }
 
 body {

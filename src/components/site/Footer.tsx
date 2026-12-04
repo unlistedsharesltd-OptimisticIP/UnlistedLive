@@ -5,7 +5,7 @@ import { Logo } from "./Logo";
 export function Footer() {
   return (
     <footer className="mt-16 bg-brand-dark text-white/80">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-3">
+      <div className="mx-auto grid max-w-page gap-8 px-4 py-10 sm:grid-cols-3">
         <div>
           <Logo light />
           <p className="mt-3 text-sm">{siteConfig.tagline}</p>

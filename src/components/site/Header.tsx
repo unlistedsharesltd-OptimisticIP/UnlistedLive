@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Suspense, useState } from "react";
 import { siteConfig } from "@/config/site";
 import { Logo } from "./Logo";
+import { ShareSearch } from "./ShareSearch";
 
 type NavProps = { mobile?: boolean; onNavigate?: () => void };
 
@@ -45,23 +46,27 @@ export function Header() {
   const close = () => setOpen(false);
 
   return (
-    <header className="sticky top-3 z-40 mx-3 mt-3 sm:mx-auto sm:w-[calc(100%-2rem)] sm:max-w-6xl">
-      <div className="flex h-14 items-center justify-between rounded-full border border-border bg-surface/85 pl-3 pr-2 shadow-lg shadow-brand/5 backdrop-blur-md">
-        <Link href="/" onClick={close}>
+    <header className="sticky top-3 z-40 mx-3 mt-3 sm:mx-auto sm:w-[calc(100%-2rem)] sm:max-w-page">
+      <div className="flex h-14 items-center justify-between gap-3 rounded-full border border-border bg-surface/85 pl-3 pr-2 shadow-lg shadow-brand/5 backdrop-blur-md">
+        <Link href="/" onClick={close} className="shrink-0">
           <Logo />
         </Link>
 
-        <nav className="hidden gap-1 lg:flex">
+        <div className="hidden min-w-0 max-w-xs flex-1 md:block">
+          <ShareSearch />
+        </div>
+
+        <nav className="hidden shrink-0 gap-1 lg:flex">
           <Nav />
         </nav>
 
-        <Link href="/contact" className="btn-primary hidden xl:inline-flex">
+        <Link href="/contact" className="btn-primary hidden shrink-0 xl:inline-flex">
           Get a callback
         </Link>
 
         <button
           type="button"
-          className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-light text-brand lg:hidden"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-light text-brand lg:hidden"
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
@@ -74,6 +79,9 @@ export function Header() {
 
       {open && (
         <nav className="mt-2 rounded-3xl border border-border bg-surface p-2 shadow-lg lg:hidden">
+          <div className="p-2 md:hidden">
+            <ShareSearch onNavigate={close} />
+          </div>
           <Nav mobile onNavigate={close} />
         </nav>
       )}

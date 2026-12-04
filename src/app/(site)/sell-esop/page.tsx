@@ -21,7 +21,7 @@ const faqs = [
 
 export default function SellEsopPage() {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
+    <div className="mx-auto max-w-page px-4 py-10">
       <div className="grid gap-8 lg:grid-cols-[1fr_420px]">
         <div>
           <h1 className="text-3xl font-bold">Sell your ESOP &amp; unlisted shares</h1>

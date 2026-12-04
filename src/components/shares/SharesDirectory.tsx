@@ -11,6 +11,7 @@ export function SharesDirectory({ shares }: { shares: Share[] }) {
   const [query, setQuery] = useState("");
   const [chosenSector, setSector] = useState<string | null>(null);
   const [drhp, setDrhp] = useState("");
+  const [featuredOnly, setFeaturedOnly] = useState(false);
 
   const sectors = useMemo(() => [...new Set(shares.map((s) => s.sector))].sort(), [shares]);
 
@@ -28,13 +29,14 @@ export function SharesDirectory({ shares }: { shares: Share[] }) {
       (s) =>
         (!q || s.name.toLowerCase().includes(q) || (s.isin ?? "").toLowerCase().includes(q)) &&
         (!sector || s.sector === sector) &&
-        (!drhp || s.drhp_status === drhp),
+        (!drhp || s.drhp_status === drhp) &&
+        (!featuredOnly || s.featured),
     );
-  }, [shares, query, sector, drhp]);
+  }, [shares, query, sector, drhp, featuredOnly]);
 
   return (
     <div>
-      <div className="card mb-6 grid gap-3 p-4 sm:grid-cols-[2fr_1fr_1fr]">
+      <div className="card mb-6 grid gap-3 p-4 sm:grid-cols-[2fr_1fr_1fr_auto]">
         <input
           type="search"
           placeholder="Search by company name or ISIN"
@@ -55,6 +57,10 @@ export function SharesDirectory({ shares }: { shares: Share[] }) {
             <option key={d.value} value={d.value}>{d.label}</option>
           ))}
         </select>
+        <label className="flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl border border-border px-3 py-2 text-sm font-medium has-[:checked]:border-brand has-[:checked]:bg-brand-light has-[:checked]:text-brand">
+          <input type="checkbox" checked={featuredOnly} onChange={(e) => setFeaturedOnly(e.target.checked)} className="h-4 w-4 accent-[var(--brand)]" />
+          Featured only
+        </label>
       </div>
 
       <p className="mb-4 text-sm text-muted">

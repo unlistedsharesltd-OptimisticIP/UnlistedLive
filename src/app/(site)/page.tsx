@@ -19,7 +19,7 @@ export default async function HomePage() {
           aria-hidden
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_50%_at_80%_30%,var(--brand-light),transparent_70%),radial-gradient(40%_40%_at_10%_10%,color-mix(in_srgb,var(--accent)_12%,transparent),transparent_70%)]"
         />
-        <div className="relative mx-auto grid max-w-6xl items-center gap-6 px-4 pb-4 pt-10 sm:pt-16 lg:grid-cols-[1.05fr_1fr] lg:gap-10 lg:pb-10">
+        <div className="relative mx-auto grid max-w-page items-center gap-6 px-4 pb-4 pt-10 sm:pt-16 lg:grid-cols-[1.05fr_1fr] lg:gap-10 lg:pb-10">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-border bg-surface/80 px-3 py-1 text-xs font-medium text-muted backdrop-blur">
               <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />
@@ -60,7 +60,7 @@ export default async function HomePage() {
       </section>
 
       {/* Featured shares */}
-      <section className="mx-auto max-w-6xl px-4 py-12">
+      <section className="mx-auto max-w-page px-4 py-12">
         <Reveal>
           <p className="eyebrow">01 / Featured</p>
           <div className="mb-8 mt-2 flex items-end justify-between gap-4">
@@ -82,7 +82,7 @@ export default async function HomePage() {
       </section>
 
       {/* How it works */}
-      <section className="mx-auto max-w-6xl px-4 py-12">
+      <section className="mx-auto max-w-page px-4 py-12">
         <Reveal>
           <p className="eyebrow">02 / How it works</p>
           <h2 className="mb-8 mt-2 text-3xl font-bold sm:text-4xl">From enquiry to demat, in four steps</h2>
@@ -103,7 +103,7 @@ export default async function HomePage() {
       </section>
 
       {/* CTA */}
-      <section className="mx-auto max-w-6xl px-4 py-8">
+      <section className="mx-auto max-w-page px-4 py-8">
         <Reveal>
           <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand to-brand-dark px-6 py-10 text-white sm:px-10 sm:py-14">
             <div

@@ -160,7 +160,7 @@ async function ShareDetail({ slug }: { slug: string }) {
   const up = (stats.dayChange ?? 0) >= 0;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6">
+    <div className="mx-auto max-w-page px-4 py-6">
       <script
         type="application/ld+json"
         // JSON-LD must be raw JSON; "<" is escaped so content can't close the script tag.
