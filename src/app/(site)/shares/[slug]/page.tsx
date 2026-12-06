@@ -444,18 +444,24 @@ async function ShareDetail({ slug }: { slug: string }) {
           </Section>
 
           {/* 10. News & insights */}
-          <Section id="news" eyebrow="News & insights" title="Latest updates">
+          <Section id="news" eyebrow="News & insights" title="Latest news">
             {share.announcements.length > 0 ? (
               <ul className="divide-y divide-border">
                 {share.announcements.map((a) => (
                   <li key={a.label + a.value} className="flex gap-4 py-3 text-sm">
                     <span className="w-28 shrink-0 text-muted">{a.label}</span>
-                    <span>{a.value}</span>
+                    {a.url ? (
+                      <a href={a.url} target="_blank" rel="noopener noreferrer nofollow" className="font-medium text-brand hover:underline">
+                        {a.value} ↗
+                      </a>
+                    ) : (
+                      <span>{a.value}</span>
+                    )}
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-muted">No recent announcements.</p>
+              <p className="text-sm text-muted">No recent news.</p>
             )}
             {relatedArticles.length > 0 && (
               <>

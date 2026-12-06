@@ -147,7 +147,10 @@ export function parseShareInput(raw: Record<string, unknown>): { data: ShareInpu
     if (!has(key)) continue;
     try {
       rich[key] = parseJsonArray(raw[key])
-        .map((p) => ({ label: str((p as Pair).label), value: str((p as Pair).value) }))
+        .map((p) => {
+          const url = str((p as Pair).url);
+          return { label: str((p as Pair).label), value: str((p as Pair).value), ...(/^https?:\/\//i.test(url) ? { url } : {}) };
+        })
         .filter((p) => p.label && p.value);
     } catch {
       return { error: `${name}: ${key.replace(/_/g, " ")} must be a JSON array of {label, value}` };

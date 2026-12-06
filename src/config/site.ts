@@ -1,7 +1,7 @@
 // Editable site content. Brand colours live in src/app/globals.css (:root variables).
 
 export const siteConfig = {
-  name: "Optimistic IP",
+  name: "VaradShares",
   tagline: "Unlisted & Pre-IPO Shares, Simplified",
   description:
     "Discover indicative prices for unlisted and pre-IPO shares, sell your ESOP shares, and learn how the unlisted market works.",
@@ -15,7 +15,7 @@ export const siteConfig = {
   },
 
   complianceNotice:
-    "Indicative prices only. Optimistic IP is not a stock exchange, and unlisted/pre-IPO shares carry liquidity and market risks.",
+    "Indicative prices only. VaradShares is not a stock exchange, and unlisted/pre-IPO shares carry liquidity and market risks.",
 
   nav: [
     { href: "/", label: "Home" },
@@ -29,7 +29,7 @@ export const siteConfig = {
 
   // Placeholder figures — replace with client-approved numbers.
   stats: [
-    { value: "20+", label: "Unlisted companies tracked" },
+    { value: "250+", label: "Unlisted companies tracked" },
     { value: "1,000+", label: "Investor enquiries handled" },
     { value: "₹50 Cr+", label: "Transactions facilitated" },
     { value: "24 hrs", label: "Typical callback time" },
@@ -66,18 +66,19 @@ export const siteConfig = {
   },
 
   office: {
-    address: "Placeholder Address, Mumbai, Maharashtra, India",
-    phone: "+91 99999 99999",
-    email: "hello@example.com",
+    address: "B703, Pratik Corner, Plot No 49, Sector No 8A, Airoli, Navi Mumbai, 400708",
+    phone: "+91 99875 03587",
+    email: "unlistedsharesltd@gmail.com",
     hours: "Mon–Sat, 10:00 AM – 7:00 PM IST",
   },
 
   whatsapp: {
     // Digits only, so "+91 98765 43210" also works.
-    number: (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "").replace(/\D/g, ""),
+    // NEXT_PUBLIC_WHATSAPP_NUMBER overrides the office number.
+    number: (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "919987503587").replace(/\D/g, ""),
     message:
       process.env.NEXT_PUBLIC_WHATSAPP_MESSAGE ??
-      "Hi Optimistic IP, I'd like to know more about unlisted shares.",
+      "Hi VaradShares, I'd like to know more about unlisted shares.",
   },
 };
 

@@ -5,7 +5,8 @@ export type DrhpStatus = "not_filed" | "filed" | "approved";
 export type FinancialItem = { label: string; value: string };
 export type ShareholdingItem = { category: string; percent: number };
 /** Generic label/value pair used for reports, announcements, events and FAQs. */
-export type Pair = { label: string; value: string };
+/** `url` is optional; used by announcements (news) to link to the full story. */
+export type Pair = { label: string; value: string; url?: string };
 
 export type ShareMetrics = {
   face_value?: number | null;

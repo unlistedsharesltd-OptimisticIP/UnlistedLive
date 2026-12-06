@@ -22,7 +22,7 @@ export function QrKit({ siteUrl }: { siteUrl: string }) {
   const download = (href: string, ext: string) => {
     const a = document.createElement("a");
     a.href = href;
-    a.download = `optimistic-ip-qr-${source || "expo"}.${ext}`;
+    a.download = `varadshares-qr-${source || "expo"}.${ext}`;
     a.click();
   };
 

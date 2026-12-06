@@ -5,8 +5,8 @@ const base =
   "fixed bottom-5 right-5 z-50 flex h-14 w-14 items-center justify-center rounded-full text-white shadow-lg transition-transform hover:scale-105";
 
 /**
- * Floating chat button. Opens WhatsApp once NEXT_PUBLIC_WHATSAPP_NUMBER is set;
- * until then it links to the Contact page (never to a placeholder number).
+ * Floating chat button. Opens WhatsApp on siteConfig.whatsapp.number;
+ * without a number it links to the Contact page (never to a placeholder number).
  */
 export function WhatsAppButton() {
   const { number, message } = siteConfig.whatsapp;

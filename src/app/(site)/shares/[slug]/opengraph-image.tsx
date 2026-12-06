@@ -28,7 +28,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 30, fontWeight: 700 }}>
-          <div style={{ display: "flex", background: "white", color: "#0b3d91", borderRadius: 12, padding: "6px 12px" }}>OIP</div>
+          <div style={{ display: "flex", background: "white", color: "#0b3d91", borderRadius: 12, padding: "6px 12px" }}>VS</div>
           {siteConfig.name}
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>

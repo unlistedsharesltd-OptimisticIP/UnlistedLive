@@ -180,28 +180,6 @@ export function PriceChart({ data, events = [] }: { data: PricePoint[]; events?:
           Key events — hover or tap the chart for details.
         </p>
       )}
-      <details className="mt-3 text-sm">
-        <summary className="cursor-pointer text-muted">View price history table</summary>
-        <table className="mt-2 w-full text-left">
-          <thead>
-            <tr className="text-muted">
-              <th className="py-1 font-medium">Date</th>
-              <th className="py-1 text-right font-medium">Indicative price</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[...shown].reverse().map((p) => (
-              <tr key={p.recorded_at} className="border-t border-border">
-                <td className="py-1">
-                  {formatDate(p.recorded_at)}
-                  {p.event && <span className="ml-2 text-xs text-accent-dark">● {p.event}</span>}
-                </td>
-                <td className="py-1 text-right">{formatINR(p.price)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </details>
     </div>
   );
 }

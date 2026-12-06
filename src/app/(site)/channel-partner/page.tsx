@@ -45,13 +45,13 @@ export default function ChannelPartnerPage() {
           <p className="eyebrow">Channel partners</p>
           <h1 className="mt-2 text-3xl font-bold sm:text-4xl">Grow your practice with unlisted &amp; pre-IPO shares</h1>
           <p className="mt-4 text-muted">
-            Clients increasingly ask about companies before they list. As an {siteConfig.name} channel partner, you can
+            Clients increasingly ask about companies before they list. As a {siteConfig.name} channel partner, you can
             offer them access to unlisted and pre-IPO shares, with our team handling pricing, paperwork and transfer.
           </p>
           <a href="#partner-form" className="btn-primary mt-6 inline-flex py-3">Become a partner</a>
         </div>
         {/* eslint-disable-next-line @next/next/no-img-element -- static illustration */}
-        <img src="/channel-partner/network.svg" alt="A network of partners connected to Optimistic IP" width={480} height={320} className="w-full rounded-3xl" />
+        <img src="/channel-partner/network.svg" alt="A network of partners connected to VaradShares" width={480} height={320} className="w-full rounded-3xl" />
       </div>
 
       <div className="mt-14 grid gap-8 lg:grid-cols-[1fr_420px]">

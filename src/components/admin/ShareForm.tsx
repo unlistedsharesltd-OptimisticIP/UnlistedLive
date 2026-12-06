@@ -7,7 +7,7 @@ import { tableToText } from "@/lib/table";
 import { FileUpload } from "./FileUpload";
 import type { FinancialItem, Pair, Share, ShareAbout, ShareMetrics, StatementKind } from "@/lib/types";
 
-type Row = { a: string; b: string };
+type Row = { a: string; b: string; c?: string };
 
 function RowsEditor({
   title,
@@ -17,6 +17,7 @@ function RowsEditor({
   bLabel,
   multiline = false,
   upload,
+  cLabel,
 }: {
   title: string;
   rows: Row[];
@@ -26,6 +27,8 @@ function RowsEditor({
   multiline?: boolean;
   /** Adds an Upload button to each row that fills the second field with the uploaded file's URL. */
   upload?: { accept: string; folder: string };
+  /** Optional third field (e.g. a news link). */
+  cLabel?: string;
 }) {
   const update = (i: number, key: keyof Row, v: string) => setRows(rows.map((r, j) => (j === i ? { ...r, [key]: v } : r)));
   return (
@@ -43,6 +46,9 @@ function RowsEditor({
               <input aria-label={aLabel} placeholder={aLabel} value={r.a} onChange={(e) => update(i, "a", e.target.value)} className="input" />
               <input aria-label={bLabel} placeholder={bLabel} value={r.b} onChange={(e) => update(i, "b", e.target.value)} className="input" />
               {upload && <FileUpload accept={upload.accept} folder={upload.folder} onUploaded={(url) => update(i, "b", url)} />}
+              {cLabel && (
+                <input aria-label={cLabel} placeholder={cLabel} type="url" value={r.c ?? ""} onChange={(e) => update(i, "c", e.target.value)} className="input" />
+              )}
             </>
           )}
           <button type="button" aria-label="Remove row" onClick={() => setRows(rows.filter((_, j) => j !== i))} className="btn-outline px-3">
@@ -102,7 +108,7 @@ export function ShareForm({ share }: { share?: Share }) {
   const [financials, setFinancials] = useState<Row[]>(
     share?.financials.map((f) => ({ a: f.label, b: f.value })) ?? [{ a: "Revenue (FY25)", b: "" }, { a: "PAT (FY25)", b: "" }],
   );
-  const toRows = (pairs: Pair[] | undefined) => (pairs ?? []).map((p) => ({ a: p.label, b: p.value }));
+  const toRows = (pairs: Pair[] | undefined) => (pairs ?? []).map((p) => ({ a: p.label, b: p.value, c: p.url ?? "" }));
   const [events, setEvents] = useState<Row[]>(toRows(share?.price_events));
   const [announcements, setAnnouncements] = useState<Row[]>(toRows(share?.announcements));
   const [reports, setReports] = useState<Row[]>(toRows(share?.annual_reports));
@@ -113,7 +119,11 @@ export function ShareForm({ share }: { share?: Share }) {
     financials.filter((r) => r.a.trim()).map<FinancialItem>((r) => ({ label: r.a.trim(), value: r.b.trim() })),
   );
   const pairsJson = (rows: Row[]) =>
-    JSON.stringify(rows.filter((r) => r.a.trim() && r.b.trim()).map<Pair>((r) => ({ label: r.a.trim(), value: r.b.trim() })));
+    JSON.stringify(
+      rows
+        .filter((r) => r.a.trim() && r.b.trim())
+        .map<Pair>((r) => ({ label: r.a.trim(), value: r.b.trim(), ...(r.c?.trim() ? { url: r.c.trim() } : {}) })),
+    );
   const metrics: ShareMetrics = share?.metrics ?? {};
   const about: ShareAbout = share?.about ?? {};
 
@@ -293,7 +303,14 @@ export function ShareForm({ share }: { share?: Share }) {
 
       <Group title="Chart events, news & FAQs">
         <RowsEditor title="Price chart events (shown as circles)" rows={events} setRows={setEvents} aLabel="Date (YYYY-MM-DD)" bLabel="Event, e.g. Series D funding" />
-        <RowsEditor title="Announcements" rows={announcements} setRows={setAnnouncements} aLabel="Date, e.g. 12 Nov 2026" bLabel="Headline" />
+        <RowsEditor
+          title="News & announcements (newest first)"
+          rows={announcements}
+          setRows={setAnnouncements}
+          aLabel="Date, e.g. 12 Nov 2026"
+          bLabel="Headline"
+          cLabel="Link to the news (optional, https://...)"
+        />
         <RowsEditor title="Extra FAQs (12 standard FAQs are generated automatically)" rows={faqs} setRows={setFaqs} aLabel="Question" bLabel="Answer" multiline />
       </Group>
 

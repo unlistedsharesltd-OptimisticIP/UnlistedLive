@@ -152,7 +152,7 @@ export function LeadForm({
         {pending ? "Submitting…" : submitLabel}
       </button>
       <p className="text-xs text-muted">
-        By submitting, you agree to be contacted by Optimistic IP. Prices shown are indicative only.
+        By submitting, you agree to be contacted by VaradShares. Prices shown are indicative only.
       </p>
     </form>
   );
