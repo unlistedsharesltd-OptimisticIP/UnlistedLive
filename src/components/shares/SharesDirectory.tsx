@@ -8,7 +8,7 @@ import { ShareCard } from "./ShareBits";
 const noSubscribe = () => () => {};
 
 export function SharesDirectory({ shares }: { shares: Share[] }) {
-  const [query, setQuery] = useState("");
+  const [typedQuery, setQuery] = useState<string | null>(null);
   const [chosenSector, setSector] = useState<string | null>(null);
   const [drhp, setDrhp] = useState("");
   const [featuredOnly, setFeaturedOnly] = useState(false);
@@ -22,6 +22,13 @@ export function SharesDirectory({ shares }: { shares: Share[] }) {
     () => "",
   );
   const sector = chosenSector ?? (sectors.includes(urlSector) ? urlSector : "");
+  // Search results links (/shares?q=tata, from the site's search schema) pre-fill the search box.
+  const urlQuery = useSyncExternalStore(
+    noSubscribe,
+    () => new URLSearchParams(window.location.search).get("q") ?? "",
+    () => "",
+  );
+  const query = typedQuery ?? urlQuery;
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();

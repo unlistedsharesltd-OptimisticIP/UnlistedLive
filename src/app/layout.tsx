@@ -27,6 +27,12 @@ export const metadata: Metadata = {
   title: { default: `${siteConfig.name} — ${siteConfig.tagline}`, template: `%s | ${siteConfig.name}` },
   description: siteConfig.description,
   openGraph: { siteName: siteConfig.name, type: "website" },
+  twitter: { card: "summary_large_image" },
+  // Search Console / Bing Webmaster verification codes (only the content="..." value).
+  verification: {
+    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || undefined,
+    other: process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION ? { "msvalidate.01": process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION } : undefined,
+  },
 };
 
 const gaId = process.env.NEXT_PUBLIC_GA_ID;

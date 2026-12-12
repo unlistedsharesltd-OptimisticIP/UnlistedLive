@@ -5,6 +5,7 @@ import { siteConfig } from "@/config/site";
 export const metadata: Metadata = {
   title: "About Us",
   description: `About ${siteConfig.name} — helping investors and employees access the unlisted share market.`,
+  alternates: { canonical: "/about" },
 };
 
 // Placeholder copy — replace with client-approved text.

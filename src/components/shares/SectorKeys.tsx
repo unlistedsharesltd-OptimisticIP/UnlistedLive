@@ -1,5 +1,6 @@
 import Link from "@/components/Link";
 import type { Share } from "@/lib/types";
+import { sectorUrl } from "@/lib/urls";
 
 const MAX_TILES = 7; // plus the "All shares" tile
 
@@ -23,7 +24,7 @@ export function SectorKeys({ shares }: { shares: Share[] }) {
         <ul className="mt-4 grid grid-cols-2 gap-x-3 gap-y-4">
           {shown.map(([sector, n]) => (
             <li key={sector}>
-              <Link href={`/shares?sector=${encodeURIComponent(sector)}`} className="key3d flex h-full flex-col px-4 pb-4 pt-3">
+              <Link href={sectorUrl(sector)} className="key3d flex h-full flex-col px-4 pb-4 pt-3">
                 <span className="text-3xl font-extrabold leading-none text-brand tabular-nums">{n}</span>
                 <span className="mt-2 line-clamp-2 text-sm font-semibold leading-snug">{sector}</span>
                 <span className="mt-auto pt-1 text-xs text-muted">

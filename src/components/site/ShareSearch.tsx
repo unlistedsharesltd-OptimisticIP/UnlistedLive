@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "@/components/Link";
 import { CompanyLogo } from "@/components/shares/ShareBits";
 import { priceLabel } from "@/lib/format";
+import { shareUrl } from "@/lib/urls";
 
 type Hit = { name: string; slug: string; sector: string; isin: string | null; price: number | null; logo_url: string | null };
 
@@ -48,7 +49,7 @@ export function ShareSearch({ onNavigate }: { onNavigate?: () => void }) {
     setOpen(false);
     setQuery("");
     onNavigate?.();
-    router.push(`/shares/${hit.slug}`);
+    router.push(shareUrl(hit.slug));
   };
 
   return (
@@ -99,7 +100,7 @@ export function ShareSearch({ onNavigate }: { onNavigate?: () => void }) {
             hits.map((h, i) => (
               <li key={h.slug} role="option" aria-selected={i === active}>
                 <Link
-                  href={`/shares/${h.slug}`}
+                  href={shareUrl(h.slug)}
                   onClick={(e) => {
                     e.preventDefault();
                     go(h);

@@ -4,6 +4,7 @@ import { siteConfig } from "@/config/site";
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description: `How ${siteConfig.name} collects and uses your information.`,
+  alternates: { canonical: "/privacy-policy" },
 };
 
 // Placeholder legal copy — must be reviewed by the client's legal/compliance team before launch.

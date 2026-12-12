@@ -6,6 +6,7 @@ import { formatDate, formatINR } from "@/lib/format";
 import { ShareForm } from "@/components/admin/ShareForm";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
 import type { Share } from "@/lib/types";
+import { shareUrl } from "@/lib/urls";
 
 export const instant = false; // admin data is per-request; see lib/supabase/server.ts
 
@@ -25,7 +26,7 @@ export default async function EditSharePage({ params }: PageProps<"/admin/shares
       <div className="mb-6 mt-2 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{s.name}</h1>
         <div className="flex gap-2">
-          <Link href={`/shares/${s.slug}`} target="_blank" className="btn-outline">View public page ↗</Link>
+          <Link href={shareUrl(s.slug)} target="_blank" className="btn-outline">View public page ↗</Link>
           <form action={deleteShare.bind(null, s.id)}>
             <ConfirmButton message={`Delete ${s.name} and its price history? This cannot be undone.`}>Delete</ConfirmButton>
           </form>

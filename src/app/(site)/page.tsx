@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "@/components/Link";
 import { siteConfig } from "@/config/site";
 import { getShares } from "@/lib/data";
@@ -5,6 +6,8 @@ import { ShareCard } from "@/components/shares/ShareBits";
 import { SectorKeys } from "@/components/shares/SectorKeys";
 import { DotWave } from "@/components/three/DotWave";
 import { Reveal } from "@/components/site/Reveal";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function HomePage() {
   const shares = await getShares();

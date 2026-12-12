@@ -344,3 +344,48 @@ create policy "share-files admin update" on storage.objects
 drop policy if exists "share-files admin delete" on storage.objects;
 create policy "share-files admin delete" on storage.objects
   for delete to authenticated using (bucket_id = 'share-files' and public.is_admin());
+
+-- ---------------------------------------------------------------------------
+-- Share URL redirects (SEO): old slugs of renamed shares point to the new
+-- slug; slugs of disabled or deleted shares have new_slug = null and send
+-- visitors to /shares. Maintained by a trigger, so admins do nothing.
+-- ---------------------------------------------------------------------------
+create table if not exists public.share_redirects (
+  old_slug text primary key,
+  new_slug text,
+  created_at timestamptz not null default now()
+);
+alter table public.share_redirects enable row level security;
+drop policy if exists "public read share redirects" on public.share_redirects;
+create policy "public read share redirects" on public.share_redirects
+  for select to anon, authenticated using (true);
+
+create or replace function public.track_share_redirects()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'DELETE' then
+    update share_redirects set new_slug = null where new_slug = old.slug;
+    insert into share_redirects (old_slug, new_slug) values (old.slug, null)
+      on conflict (old_slug) do update set new_slug = null;
+    return old;
+  end if;
+  if tg_op = 'UPDATE' and new.slug <> old.slug then
+    update share_redirects set new_slug = new.slug where new_slug = old.slug;
+    insert into share_redirects (old_slug, new_slug) values (old.slug, new.slug)
+      on conflict (old_slug) do update set new_slug = excluded.new_slug;
+  end if;
+  delete from share_redirects where old_slug = new.slug;
+  if not new.enabled then
+    insert into share_redirects (old_slug, new_slug) values (new.slug, null);
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists shares_track_redirects on public.shares;
+create trigger shares_track_redirects after insert or update of slug, enabled or delete on public.shares
+  for each row execute function public.track_share_redirects();
+
+-- Shares that are already disabled.
+insert into public.share_redirects (old_slug, new_slug)
+  select slug, null from public.shares where not enabled
+  on conflict (old_slug) do nothing;

@@ -1,6 +1,7 @@
 import Link from "@/components/Link";
 import { drhpLabel, initials, priceLabel } from "@/lib/format";
 import type { DrhpStatus, Share } from "@/lib/types";
+import { shareUrl } from "@/lib/urls";
 
 const badgeStyles: Record<DrhpStatus, string> = {
   approved: "bg-accent/10 text-accent-dark",
@@ -44,7 +45,7 @@ export function CompanyLogo({ share, size = 48 }: { share: Pick<Share, "name" | 
 export function ShareCard({ share }: { share: Share }) {
   return (
     <Link
-      href={`/shares/${share.slug}`}
+      href={shareUrl(share.slug)}
       className="card flex flex-col gap-4 p-5 transition-all duration-300 hover:-translate-y-1 hover:border-brand/30 hover:shadow-xl hover:shadow-brand/10"
     >
       <div className="flex items-start gap-3">

@@ -5,6 +5,7 @@ import { LeadForm } from "@/components/forms/LeadForm";
 export const metadata: Metadata = {
   title: "Contact Us",
   description: `Get in touch with ${siteConfig.name} about unlisted shares, pre-IPO investing or selling ESOPs.`,
+  alternates: { canonical: "/contact" },
 };
 
 export default function ContactPage() {

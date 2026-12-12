@@ -5,6 +5,7 @@ import { siteConfig } from "@/config/site";
 export const metadata: Metadata = {
   title: "Become a Channel Partner",
   description: `Partner with ${siteConfig.name} to offer your clients access to unlisted and pre-IPO shares.`,
+  alternates: { canonical: "/channel-partner" },
 };
 
 // Draft copy — replace with client-approved text. Images live in public/channel-partner/ and can be swapped

@@ -4,6 +4,7 @@ import { LeadForm } from "@/components/forms/LeadForm";
 export const metadata: Metadata = {
   title: "Sell ESOP & Unlisted Shares",
   description: "Hold ESOPs or unlisted shares? Share a few details and our team will call you to explore liquidity options.",
+  alternates: { canonical: "/sell-esop" },
 };
 
 const steps = [

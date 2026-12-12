@@ -34,6 +34,20 @@ export async function getShareBySlug(slug: string): Promise<Share | null> {
   return data as Share | null;
 }
 
+/** Where a slug that is no longer live should go: a share's new slug, "" for a removed
+ * share (send to /shares), or null if the slug was never used. */
+export async function getShareRedirect(slug: string): Promise<string | null> {
+  "use cache";
+  cacheTag("shares");
+  cacheLife("hours");
+  const supabase = client();
+  if (!supabase) return null;
+  const { data, error } = await supabase.from("share_redirects").select("new_slug").eq("old_slug", slug).maybeSingle();
+  // Missing table (SQL not run yet) behaves like "no redirect".
+  if (error || !data) return null;
+  return data.new_slug ?? "";
+}
+
 export async function getPriceHistory(shareId: string): Promise<PricePoint[]> {
   "use cache";
   cacheTag("shares");

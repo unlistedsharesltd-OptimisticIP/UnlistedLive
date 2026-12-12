@@ -4,6 +4,7 @@ import { siteConfig } from "@/config/site";
 export const metadata: Metadata = {
   title: "Disclaimer",
   description: "Important disclosures: indicative prices only; VaradShares is not a stock exchange.",
+  alternates: { canonical: "/disclaimer" },
 };
 
 // Placeholder legal copy — must be reviewed by the client's legal/compliance team before launch.

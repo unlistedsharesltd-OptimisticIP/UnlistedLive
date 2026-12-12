@@ -6,6 +6,7 @@ import { formatDate } from "@/lib/format";
 export const metadata: Metadata = {
   title: "Knowledge Centre",
   description: "Guides and explainers on unlisted shares, pre-IPO investing, ESOPs and DRHPs.",
+  alternates: { canonical: "/knowledge-centre" },
 };
 
 export default async function KnowledgeCentrePage() {

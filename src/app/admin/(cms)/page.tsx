@@ -3,6 +3,7 @@ import { requireAdminPage } from "@/lib/supabase/server";
 import { getTrafficSummary, type Ranked } from "@/lib/analytics";
 import { TrafficChart } from "@/components/admin/TrafficChart";
 import type { Lead } from "@/lib/types";
+import { shareUrl } from "@/lib/urls";
 
 type Client = Awaited<ReturnType<typeof requireAdminPage>>;
 
@@ -76,7 +77,10 @@ export default async function AdminDashboard() {
 
   // Readable names for page paths (share and article pages by their slug).
   const names = new Map<string, string>(Object.entries(PAGE_NAMES));
-  for (const s of (shareNames.data ?? []) as { slug: string; name: string }[]) names.set(`/shares/${s.slug}`, s.name);
+  for (const s of (shareNames.data ?? []) as { slug: string; name: string }[]) {
+    names.set(`/shares/${s.slug}`, s.name); // views recorded before the URL change
+    names.set(shareUrl(s.slug), s.name);
+  }
   for (const a of (articleNames.data ?? []) as { slug: string; title: string }[]) names.set(`/knowledge-centre/${a.slug}`, a.title);
 
   const tiles = [

@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "@/components/Link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Suspense } from "react";
 import { siteConfig } from "@/config/site";
-import { getPriceHistory, getPublishedArticles, getShareBySlug, getShares } from "@/lib/data";
-import { drhpLabel, formatDate, formatINR, hasPrice, priceLabel } from "@/lib/format";
+import { getPriceHistory, getPublishedArticles, getShareBySlug, getShareRedirect, getShares } from "@/lib/data";
+import { drhpLabel, formatINR, hasPrice, priceLabel } from "@/lib/format";
 import { keyIndicators, priceStats } from "@/lib/indicators";
 import { shareFaqs } from "@/lib/share-faqs";
+import { sectorUrl, shareUrl, slugFromParam, SHARE_URL_SUFFIX } from "@/lib/urls";
 import { CompanyLogo, ShareCard } from "@/components/shares/ShareBits";
 import { PriceChart } from "@/components/shares/PriceChart";
 import { FinancialStatements } from "@/components/shares/FinancialStatements";
@@ -19,19 +20,42 @@ import type { Share } from "@/lib/types";
 export async function generateStaticParams() {
   const shares = await getShares();
   // At least one entry is required; an unknown slug simply 404s.
-  return shares.length ? shares.map((s) => ({ slug: s.slug })) : [{ slug: "none" }];
+  return shares.length ? shares.map((s) => ({ slug: s.slug + SHARE_URL_SUFFIX })) : [{ slug: "none" }];
 }
 
+/** The live share for a route param; a renamed or removed share's old URL 301s, anything else 404s. */
+async function resolveShare(param: string): Promise<Share> {
+  const slug = slugFromParam(param);
+  const share = slug ? await getShareBySlug(slug) : null;
+  if (share) return share;
+  if (slug) {
+    const to = await getShareRedirect(slug);
+    if (to !== null) permanentRedirect(to ? shareUrl(to) : "/shares");
+  }
+  notFound();
+}
+
+const shortNameOf = (name: string) => name.replace(/\s+(Ltd|Limited|Pvt|Private)\.?$/i, "");
+
 export async function generateMetadata({ params }: PageProps<"/shares/[slug]">): Promise<Metadata> {
-  const share = await getShareBySlug((await params).slug);
-  if (!share) return { title: "Share not found" };
-  const title = `${share.name} Unlisted Share Price Today`;
-  const description = `${share.name} unlisted share price ${priceLabel(share.indicative_price)}${hasPrice(share.indicative_price) ? " (indicative)" : ""}${share.lot_size ? `, lot size ${share.lot_size}` : ""}, ISIN ${share.isin ?? "—"}. Financials, shareholding, funding history and how to buy or sell ${share.name} shares.`;
+  const share = await resolveShare((await params).slug);
+  const short = shortNameOf(share.name);
+  const priced = hasPrice(share.indicative_price);
+  // Search results show ~60–70 characters; long company names drop the brand, then "Buy & Sell".
+  const title = [
+    `${short} Unlisted Share Price Today | Buy & Sell | ${siteConfig.name}`,
+    `${short} Unlisted Share Price Today | Buy & Sell`,
+  ].find((t) => t.length <= 70) ?? `${short} Unlisted Share Price Today`;
+  const details = [share.isin && `ISIN ${share.isin}`, share.lot_size && `lot size ${share.lot_size.toLocaleString("en-IN")}`].filter(Boolean);
+  const description = `${short} unlisted share price today: ${priced ? `${formatINR(share.indicative_price!)} (indicative)` : "on request"}.${details.length ? ` ${details.join(", ").replace(/^./, (c) => c.toUpperCase())}.` : ""} Check financials, shareholding & buy or sell ${short} shares.`;
+  const url = shareUrl(share.slug);
   return {
-    title,
+    title: { absolute: title },
     description,
-    alternates: { canonical: `/shares/${share.slug}` },
-    openGraph: { title, description, type: "website", url: `/shares/${share.slug}` },
+    alternates: { canonical: url },
+    // Price-on-request pages stay out of the index until a price is published.
+    robots: { index: priced, follow: true },
+    openGraph: { title, description, type: "website", url, siteName: siteConfig.name },
   };
 }
 
@@ -110,8 +134,7 @@ function BuyPanel({ share }: { share: Share }) {
 }
 
 async function ShareDetail({ slug }: { slug: string }) {
-  const share = await getShareBySlug(slug);
-  if (!share) notFound();
+  const share = await resolveShare(slug);
   const [history, allShares, articles] = await Promise.all([getPriceHistory(share.id), getShares(), getPublishedArticles()]);
 
   const price = share.indicative_price ?? 0; // 0 = price on request
@@ -119,7 +142,15 @@ async function ShareDetail({ slug }: { slug: string }) {
   const indicators = keyIndicators(price, share.metrics ?? {}, stats);
   const faqs = shareFaqs(share, stats.asOf);
   const about = share.about ?? {};
-  const shortName = share.name.replace(/\s+(Ltd|Limited|Pvt|Private)\.?$/i, "");
+  const shortName = shortNameOf(share.name);
+  const priced = hasPrice(share.indicative_price);
+  const dateIST = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+  const trend =
+    stats.return1y !== null
+      ? `${shortName}'s indicative price is ${stats.return1y >= 0 ? "up" : "down"} ${Math.abs(stats.return1y).toFixed(1)}% over the past year.`
+      : stats.low52 !== null && stats.high52 !== null && stats.high52 > stats.low52
+        ? `${shortName}'s indicative price has ranged from ${formatINR(stats.low52)} to ${formatINR(stats.high52)} over the past year.`
+        : null;
 
   const related = [
     ...allShares.filter((s) => s.id !== share.id && s.sector === share.sector),
@@ -128,26 +159,39 @@ async function ShareDetail({ slug }: { slug: string }) {
   const mentions = articles.filter((a) => `${a.title} ${a.content}`.toLowerCase().includes(shortName.toLowerCase()));
   const relatedArticles = (mentions.length ? mentions : articles).slice(0, 3);
 
-  const url = `${siteConfig.url.replace(/\/$/, "")}/shares/${share.slug}`;
+  const base = siteConfig.url.replace(/\/$/, "");
+  const url = base + shareUrl(share.slug);
   const jsonLd = [
     {
       "@context": "https://schema.org",
-      "@type": "FinancialProduct",
+      "@type": ["Product", "FinancialProduct"],
       name: `${share.name} unlisted shares`,
       description: share.overview || `${share.name} unlisted shares (${share.sector}).`,
       url,
+      image: share.logo_url ?? undefined,
+      brand: { "@type": "Brand", name: share.name },
       category: share.sector,
-      identifier: share.isin ?? undefined,
-      provider: { "@type": "Organization", name: siteConfig.name, url: siteConfig.url },
+      identifier: share.isin ? { "@type": "PropertyValue", propertyID: "ISIN", value: share.isin } : undefined,
+      provider: { "@type": "Organization", name: siteConfig.name, url: base },
       disambiguatingDescription: siteConfig.complianceNotice,
+      offers: priced
+        ? {
+            "@type": "Offer",
+            price: share.indicative_price,
+            priceCurrency: "INR",
+            url,
+            seller: { "@type": "Organization", name: siteConfig.name },
+          }
+        : undefined,
     },
     {
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
       itemListElement: [
         { "@type": "ListItem", position: 1, name: "Home", item: siteConfig.url },
-        { "@type": "ListItem", position: 2, name: "All Shares", item: `${siteConfig.url.replace(/\/$/, "")}/shares` },
-        { "@type": "ListItem", position: 3, name: share.name, item: url },
+        { "@type": "ListItem", position: 2, name: "All Shares", item: `${base}/shares` },
+        { "@type": "ListItem", position: 3, name: share.sector, item: base + sectorUrl(share.sector) },
+        { "@type": "ListItem", position: 4, name: share.name, item: url },
       ],
     },
     {
@@ -183,7 +227,7 @@ async function ShareDetail({ slug }: { slug: string }) {
             /
           </li>
           <li>
-            <Link href={`/shares?sector=${encodeURIComponent(share.sector)}`} className="hover:text-brand">
+            <Link href={sectorUrl(share.sector)} className="hover:text-brand">
               {share.sector}
             </Link>{" "}
             /
@@ -204,7 +248,7 @@ async function ShareDetail({ slug }: { slug: string }) {
                 <h1 className="text-2xl font-bold sm:text-3xl">{share.name}</h1>
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                   <Link
-                    href={`/shares?sector=${encodeURIComponent(share.sector)}`}
+                    href={sectorUrl(share.sector)}
                     className="rounded-full bg-brand-light px-2.5 py-0.5 font-semibold text-brand hover:underline"
                   >
                     {share.sector}
@@ -226,9 +270,9 @@ async function ShareDetail({ slug }: { slug: string }) {
               )}
             </div>
             <p className="mt-1 text-xs text-muted">
-              {stats.asOf
-                ? `As on ${new Date(stats.asOf).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" })} IST · change vs previous update`
-                : `Updated ${formatDate(share.updated_at)}`}
+              {priced && `Price as of ${dateIST(stats.asOf ?? share.updated_at)} · `}Last reviewed {dateIST(share.updated_at)} · Reviewed
+              by {siteConfig.name} research
+              {priced && stats.dayChange !== null && " · change vs previous update"}
             </p>
 
             <div className="mt-5 flex flex-wrap gap-2 text-xs font-semibold">
@@ -273,6 +317,7 @@ async function ShareDetail({ slug }: { slug: string }) {
           {/* 2. Price chart */}
           <Section id="chart" eyebrow="Price snapshot" title="Indicative price history">
             <PriceChart data={history} events={share.price_events ?? []} />
+            {trend && <p className="mt-3 text-sm">{trend}</p>}
           </Section>
 
           {/* 3. Key indicators */}
@@ -561,8 +606,8 @@ async function ShareDetail({ slug }: { slug: string }) {
         <section className="mt-10">
           <div className="mb-4 flex items-end justify-between">
             <h2 className="text-2xl font-bold">Related unlisted shares</h2>
-            <Link href="/shares" className="text-sm font-semibold text-brand">
-              View all →
+            <Link href={sectorUrl(share.sector)} className="text-sm font-semibold text-brand">
+              More {share.sector} shares →
             </Link>
           </div>
           <ul className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4">
